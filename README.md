@@ -43,13 +43,14 @@ Nearly everything comes from open data, so the layout, heights and trees are mea
 
 `npm run data:fetch`, `data:lidar` and `data:build` rebuild it. The first lidar run downloads about 2,200 tiles into `data/cache`. You only need these to refresh the map; the results are in `public/`.
 
-**What is modelled by hand:** the library, matador statue, entrance signs, fountain and planetarium dome. **What is approximate:** every other facade. Shapes and heights are real, but windows and colours come from a generic pattern chosen in `src/world/buildings.ts`. Buildings have no interiors.
+**What is modelled by hand, after photographs:** the library, the Earthquake Garden, the “csun” letters, the matador, the Ralph Prator Fountain, the sculptures “Unbound” and “Two Up, Two Down”, the entrance signs, the planetarium dome and the Autodesk Technology Engagement Center. That center opened in 2025, after the map data was gathered, so its footprint is estimated from its plot and from photographs. The Soraya, Manzanita Hall, the Student Recreation Center, Sierra Tower and the B3 stair have hand-made parts on their surveyed walls. **What is approximate:** facades use patterns chosen in `src/world/buildings.ts`. About a dozen campus buildings have one picked to match photographs, the rest a generic one. Shapes and heights are real. Buildings have no interiors.
 
 ## Where to change things
 
 - `src/world/places.ts`: passport places and their text
 - `src/game/crowd.ts`: what students say (`LINES`)
 - `src/world/buildings.ts`: style and colour of each building
+- `src/world/sculptures.ts`, `architecture.ts`: works of art, and hand-made parts of buildings
 - `src/world/library.ts`: the example to copy for another hand-made building
 
 ## Checks

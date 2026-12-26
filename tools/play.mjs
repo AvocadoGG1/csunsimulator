@@ -12,12 +12,14 @@ try {
   await snap('p_start');
   await page.evaluate(() => [...document.querySelectorAll('#start button')].at(0).click());
   await wait(1500); await snap('p_play');
+  // The game caps the length of a step, so a stuttering start would shorten every walk below. Wait for a steady second first.
+  await page.evaluate(async () => { const until = performance.now() + 20000; for (;;) { const t = performance.now(); for (let i = 0; i < 30; i++) await new Promise(requestAnimationFrame); if (performance.now() - t < 1000 || t > until) return; } });
   check('the body holds together', await page.evaluate(() => sim.player.person.body.data.every(Number.isFinite)));
   await go(3, 6); let a = await state(); await hold(['KeyW'], 1500); let b = await state();
   check('W walks north', a.z - b.z > 3 && a.z - b.z < 8, `${(a.z - b.z).toFixed(1)} m`);
   await hold(['KeyW', 'ShiftLeft'], 5500); b = await state(); await snap('p_deck');
   check('climbs the library stair', b.y > 5 && b.y < 5.6 && b.z < -17, `y ${b.y.toFixed(2)} z ${b.z.toFixed(1)}`);
-  await hold(['KeyW', 'ShiftLeft'], 2500); b = await state(); check('library wall stops you', b.z > -41.2, `z ${b.z.toFixed(1)}`);
+  await hold(['KeyW', 'ShiftLeft'], 2500); b = await state(); check('library glass stops you', b.z > -45.2 && b.z < -44, `z ${b.z.toFixed(1)}`);
   a = await state(); await page.keyboard.down('Space'); await wait(200); await page.keyboard.up('Space'); b = await state(); check('Space jumps', b.y > a.y + 0.4, (b.y - a.y).toFixed(2)); await wait(700); check('lands again', (await state()).grounded);
   await go(0, 62); await page.keyboard.press('Digit2'); a = await state(); await hold(['KeyD', 'ShiftLeft'], 1800); b = await state(); await snap('p_board'); check('skateboard', b.mode === 'skateboard' && Math.hypot(b.x - a.x, b.z - a.z) > 10, Math.hypot(b.x - a.x, b.z - a.z).toFixed(1) + ' m');
   await page.keyboard.press('Digit3'); await hold(['KeyW'], 1200); await snap('p_scooter'); check('scooter', (await state()).mode === 'scooter');

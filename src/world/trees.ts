@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createArchetypes, type ArchetypeId } from '../vegetation/archetypes';
 import { createPlantTextures, mulberry32, preloadPlantTextures } from '../vegetation/atlas';
 import { PlantStand, VegetationField } from '../vegetation/field';
-import { campus, groundAt, lawnAt, ringArea } from './campus';
+import { ATEC, campus, CLEARINGS, groundAt, lawnAt, ringArea } from './campus';
 import { solids } from './solids';
 
 export const loadTrees = preloadPlantTextures;
@@ -27,6 +27,7 @@ export function buildTrees(): THREE.Group {
     const [x, z, h, r, k] = trees.slice(i, i + 5), kind = treeKinds[k], look = LOOK[kind], id = look.shapes[Math.floor(random() * look.shapes.length)], shape = shapes[id];
     // No tree stands on the terrace or stair of the library.
     if (Math.abs(x) < 63 && z > -52 && z < -5 && !(Math.abs(x) > 18 && z > -14)) continue;
+    if (CLEARINGS.some(([X, Z, R]) => Math.hypot(X - x, Z - z) < R + 0.6)) continue;
     const y = groundAt(x, z), palm = kind === 'fan' || kind === 'date';
     colour.setHex(look.colours[Math.floor(random() * look.colours.length)]).offsetHSL((random() - 0.5) * 0.02, 0, (random() - 0.5) * 0.05);
     // A palm keeps its build: the head may only be a little wider or narrower than its height suggests.
@@ -40,7 +41,7 @@ export function buildTrees(): THREE.Group {
   }
   // Shrubs keep the walls of campus buildings company wherever the cover map shows planting.
   for (const b of campus.buildings) {
-    if (b.kind === 'canopy' || (b.kind === 'house' && random() < 0.35) || b.name === 'University Library') continue;
+    if (b.kind === 'canopy' || (b.kind === 'house' && random() < 0.35) || b.name === 'University Library' || b.name === ATEC.name) continue;
     const ring = b.tiers[0].rings[0], s = Math.sign(ringArea(ring));
     for (let i = 0; i < ring.length; i += 2) {
       const j = (i + 2) % ring.length, dx = ring[j] - ring[i], dz = ring[j + 1] - ring[i + 1], l = Math.hypot(dx, dz), step = b.kind === 'house' ? 2.6 : 1.7;

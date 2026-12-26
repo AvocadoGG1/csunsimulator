@@ -16,14 +16,28 @@ interface File {
 export const ORIGIN = { lat: 34.2395, lon: -118.52933 };
 export const M_LAT = 110926.7, M_LON = 92124;
 
+/** Round spots under works of art where no grass or tree grows: x, z, radius. */
+export const CLEARINGS: [number, number, number][] = [[522, 405, 5], [518.5, 401.5, 3], [525.5, 408.5, 3], [127.7, 292.4, 2.9], [139.8, -41.2, 6.2], [-201.5, -45.3, 7], [-63, -210, 3], [59, 396, 3], [118.9, 288, 1.6], [121.6, 290.4, 2]];
+
 export let campus: File;
 export let world: World;
 let heights: Float32Array;
 let cover: Uint8ClampedArray, coverW = 0, coverH = 0;
 export let coverImage: HTMLImageElement;
 
+/** The Autodesk Technology Engagement Center opened in 2025, after the survey was flown, on what was a parking lot. Its plot: x0, z0, x1, z1. */
+export const ATEC = { name: 'Autodesk Technology Engagement Center', plot: [139, -284, 172.6, -166], ring: [146, -276, 146, -189, 167.5, -185, 167.5, -276], ground: 4.1 } as const;
+function addAtec(file: File): void {
+  const [x0, z0, x1, z1] = ATEC.plot, trees: number[] = [], broad = Math.max(0, file.treeKinds.indexOf('broad'));
+  for (let i = 0; i < file.trees.length; i += 5) if (!(file.trees[i] > x0 && file.trees[i] < x1 && file.trees[i + 1] > z0 && file.trees[i + 1] < z1)) trees.push(...file.trees.slice(i, i + 5));
+  for (const [x, z, h] of [[142.5, -171, 3.6], [144, -178, 4], [170.6, -183, 5], [170.8, -196, 5.2], [170.6, -209, 4.8], [170.8, -222, 5.1], [170.7, -236, 5], [170.8, -250, 4.7], [170.6, -264, 5]]) trees.push(x, z, h, h * 0.36, broad);
+  file.trees = trees;
+  file.buildings.push({ name: ATEC.name, kind: 'block', use: 'university', foot: ATEC.ground, floor: ATEC.ground, tiers: [{ y: ATEC.ground + 10.4, rings: [[...ATEC.ring]] }] });
+}
+
 export async function loadCampus(): Promise<void> {
   const [file, ground, image] = await Promise.all([fetchCampusJson<File>('/data/campus.json'), fetchCampus('/data/ground.bin'), fetchImage('/textures/cover.webp')]);
+  addAtec(file);
   campus = file; world = file.world; coverImage = image;
   heights = Float32Array.from(new Uint16Array(ground), (v) => v / 100 - 100);
   coverW = world.x1 - world.x0; coverH = world.z1 - world.z0;
@@ -32,6 +46,8 @@ export async function loadCampus(): Promise<void> {
   const c = canvas.getContext('2d', { willReadFrequently: true })!;
   c.drawImage(image, 0, 0, coverW, coverH);
   cover = c.getImageData(0, 0, coverW, coverH).data;
+  for (let z = ATEC.plot[1]; z < ATEC.plot[3]; z++) for (let x = ATEC.plot[0]; x < ATEC.plot[2]; x++) cover[(Math.floor(z - world.z0) * coverW + Math.floor(x - world.x0)) * 4] = 0;
+  for (const [x, z, r] of CLEARINGS) for (let j = Math.floor(z - r - world.z0); j <= z + r - world.z0; j++) for (let i = Math.floor(x - r - world.x0); i <= x + r - world.x0; i++) if (Math.hypot(i + 0.5 + world.x0 - x, j + 0.5 + world.z0 - z) < r) cover[(j * coverW + i) * 4] = 0;
 }
 
 export const gridHeight = (i: number, j: number): number => heights[Math.max(0, Math.min(world.nz - 1, j)) * world.nx + Math.max(0, Math.min(world.nx - 1, i))];

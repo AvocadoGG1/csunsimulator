@@ -16,7 +16,7 @@ export interface Attitude {
 
 export type PoseName =
   | 'stand' | 'phone' | 'talk' | 'wave' | 'cheer' | 'think' | 'crossed' | 'lean' | 'sit' | 'sitPhone' | 'straps' | 'pocket'
-  | 'laptop' | 'dap' | 'ride' | 'scooter' | 'bike' | 'fly' | 'point'
+  | 'laptop' | 'dap' | 'ride' | 'scooter' | 'bike' | 'fly' | 'point' | 'cape'
   | 'paddle' | 'surf' | 'carry' | 'trident'
   | 'work' | 'stretch' | 'brakes' | 'windup' | 'release';
 
@@ -116,6 +116,11 @@ export const POSES: Record<PoseName, (time: number, energy: number) => Attitude>
   /** A long board held against the right hip. */
   carry: () => ({ right: { flex: -0.06, out: 0.34, twist: 0.1, elbow: 0.62, turn: 0.2, curl: 0.95, hold: 1 }, spine: [0, 0, 0.05] }),
   point: () => ({ right: { flex: 1.35, out: 0.12, twist: 0, elbow: 0.12, curl: 0.55, hold: 1 }, spine: [0, 0.1, 0] }),
+  /** At rest, a cape held low behind him in both hands, looking down. */
+  cape: () => ({
+    right: { flex: -0.1, out: 0.2, twist: 0, elbow: 0.12, curl: 0.95, hold: 1 }, left: { flex: -0.1, out: 0.2, twist: 0, elbow: 0.12, curl: 0.95, hold: 1 },
+    spine: [-0.04, 0, 0], head: [0.4, -0.12, 0],
+  }),
   /** Bent over something in the hands, which are placed by whoever plays the scene. */
   work: () => ({ spine: [0.26, 0, 0], head: [0.3, 0, 0], left: { curl: 0.55, hold: 1 }, right: { curl: 0.55, hold: 1 } }),
   /** Reaches up and to each side, then turns at the waist. */

@@ -1,40 +1,15 @@
-/** Hand-made details: the matador, the campus entrance, fountains, the planetarium dome, lamps, benches and fences. */
+/** Hand-made details: the campus entrance, the planetarium dome, lamps, benches and fences. */
 import * as THREE from 'three';
-import { bakeFigure } from '../people/figures';
+import { buildArchitecture } from './architecture';
+import { buildAtec } from './atec';
 import { campus, groundAt, inRing, lawnAt } from './campus';
 import { matte, Shape, Tiled } from './mesh';
 import { PLACES } from './places';
+import { buildSculptures, LETTERS } from './sculptures';
 import { signBoard } from './signs';
 import { solids } from './solids';
 
 const place = (id: string) => PLACES.find((p) => p.id === id)!;
-
-function matador(): THREE.Group {
-  const { x, z } = place('statue'), y = groundAt(x, z), group = new THREE.Group(), s = new Shape();
-  s.paint(0xb8ab93).box(x, y - 0.3, z, 3.4, 0.55, 3.4).paint(0x8f2a2c).box(x, y + 0.25, z, 2.2, 1.15, 2.2).paint(0xcabd9f).box(x, y + 1.4, z, 2.4, 0.14, 2.4);
-  group.add(s.mesh(matte));
-  solids.box(x - 1.7, z - 1.7, x + 1.7, z + 1.7, y - 1, y + 1.54);
-  const bronze = new THREE.MeshStandardMaterial({ color: 0x6a4a2c, roughness: 0.42, metalness: 0.75, side: THREE.DoubleSide, emissive: 0x2a1a0c, emissiveIntensity: 0.5 });
-  const { geometry } = bakeFigure({ template: 'white_m1', bag: null, cap: null }, { cell: 0.016, head: 0.011, pose: (p) => { p.pose = 'point'; } });
-  const body = new THREE.Mesh(geometry, bronze), k = 1.5;
-  body.scale.setScalar(k); body.position.set(x, y + 1.54, z); body.rotation.y = 0.5; body.castShadow = true;
-  group.add(body);
-  // The cape sweeps from the raised hand to the ground.
-  const p: number[] = [], index: number[] = [], U = 16, V = 10;
-  for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) {
-    const u = i / U, v = j / V, flare = 1 + v * 0.9, fold = Math.sin(u * 15 + v * 2) * 0.055 * (0.3 + v);
-    p.push(-0.42 - u * 0.95 * flare + 0.12, 1.34 - v * 1.26 + 0.1 * Math.sin(u * 3), 0.55 + fold - u * 0.55 * v);
-    if (i < U && j < V) { const n = j * (U + 1) + i; index.push(n, n + U + 1, n + 1, n + 1, n + U + 1, n + U + 2); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(index); g.computeVertexNormals();
-  const cape = new THREE.Mesh(g, bronze); cape.castShadow = true; body.add(cape);
-  // The flat hat of a bullfighter.
-  const hat = new Shape().post(0, 1.8, 0.035, 0.115, 0.09, 14).post(-0.12, 1.8, 0.035, 0.045, 0.06, 10).post(0.12, 1.8, 0.035, 0.045, 0.06, 10);
-  body.add(new THREE.Mesh(hat.geometry(), bronze));
-  group.add(signBoard('MATADORS', { x, y: y + 0.85, z: z + 1.11, yaw: 0, height: 0.26, ink: '#f0e6d2' }));
-  return group;
-}
 
 /** The brick pier with the name of the university, as at the Nordhoff entrance. */
 function entrance(x: number, z: number, yaw: number): THREE.Group {
@@ -101,14 +76,8 @@ function glow(bulbs: THREE.Vector3[]): THREE.Group {
 export function buildLandmarks(): THREE.Group {
   const group = new THREE.Group(), tiled = new Tiled(), bulbs: THREE.Vector3[] = [];
   group.name = 'landmarks';
-  group.add(matador(), entrance(182, 416, 0.35), entrance(-218, 420, 0));
-  group.add(signBoard('THE SORAYA', { x: 53.2, y: groundAt(48, 380) + 10.4, z: 384, yaw: -Math.PI / 2, height: 1.5, ink: '#f4f3ee', glow: true }));
-
-  // Fountain of Ralph Prator: a tiered bowl with falling water.
-  const f = place('fountain'), y = groundAt(f.x, f.z), s = tiled.at(f.x, f.z);
-  s.paint(0xc9bda6).post(f.x, y - 0.2, f.z, 0.42, 1.7, 14, 0.6).post(f.x, y + 1.35, f.z, 1.7, 0.2, 20, 0.7).post(f.x, y + 1.5, f.z, 0.22, 0.95, 12).post(f.x, y + 2.35, f.z, 0.85, 0.14, 16, 0.3);
-  s.paint(0xa9c6cc).post(f.x, y + 1.56, f.z, 1.55, 0.02, 20).post(f.x, y + 2.48, f.z, 0.74, 0.02, 16);
-  for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283; s.paint(k % 2 ? 0xd4e4e6 : 0xbfd6da).box(f.x + Math.cos(a) * 1.72, y + 0.2, f.z + Math.sin(a) * 1.72, 0.05, 1.3, 0.16, -a); }
+  group.add(buildSculptures(), buildArchitecture(), buildAtec());
+  group.add(entrance(182, 416, 0.35), entrance(-218, 420, 0));
 
   // Planetarium dome.
   const d = place('planetarium'), dome = new THREE.Mesh(new THREE.SphereGeometry(6.2, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9d8d2, roughness: 0.45, metalness: 0.2 }));
@@ -129,14 +98,14 @@ export function buildLandmarks(): THREE.Group {
   // The rails of the library stair are built with the library.
   const onStair = (x: number, z: number): boolean => Math.abs(x) < 24 && z > -20 && z < 0;
   for (const b of campus.barriers) for (let i = 2; i < b.p.length; i += 2) {
-    const [ax, az, bx, bz] = [b.p[i - 2], b.p[i - 1], b.p[i], b.p[i + 1]], l = Math.hypot(bx - ax, bz - az), yaw = -Math.atan2(bz - az, bx - ax), h = b.kind === 'fence' ? 1.9 : b.kind === 'hedge' ? 1.3 : 1.5, parts = Math.max(1, Math.ceil(l / 8));
-    if (onStair((ax + bx) / 2, (az + bz) / 2)) continue;
+    const [ax, az, bx, bz] = [b.p[i - 2], b.p[i - 1], b.p[i], b.p[i + 1]], l = Math.hypot(bx - ax, bz - az), yaw = -Math.atan2(bz - az, bx - ax), mx = (ax + bx) / 2, mz = (az + bz) / 2, low = mx > 500 && mz > 390 || Math.hypot(mx - 139, mz + 44) < 12, h = b.kind === 'fence' ? 1.9 : b.kind === 'hedge' ? (low ? 0.8 : 1.3) : low ? 0.65 : 1.5, parts = Math.max(1, Math.ceil(l / 8));
+    if (onStair(mx, mz) || b.kind === 'wall' && Math.hypot(mx - LETTERS.x, mz - LETTERS.z) < 7.5) continue;
     for (let k = 0; k < parts; k++) {
       const x = ax + (bx - ax) * (k + 0.5) / parts, z = az + (bz - az) * (k + 0.5) / parts, Y = groundAt(x, z), w = l / parts, t = tiled.at(x, z);
       if (b.kind === 'fence') {
         t.paint(0x3b3f41).box(x, Y + h - 0.06, z, w, 0.05, 0.04, yaw).box(x, Y + 0.12, z, w, 0.05, 0.04, yaw);
         const n = Math.max(1, Math.round(w / 0.55)); for (let j = 0; j < n; j++) { const e = ((j + 0.5) / n - 0.5) * w; t.box(x + e * Math.cos(yaw), Y - 0.1, z - e * Math.sin(yaw), 0.022, h, 0.022, yaw); }
-      } else t.paint(b.kind === 'hedge' ? 0x3d5a2c : 0xc5b79c).box(x, Y - 0.5, z, w + 0.1, h + 0.5, b.kind === 'hedge' ? 0.9 : 0.22, yaw);
+      } else t.paint(b.kind === 'hedge' ? 0x3d5a2c : low ? 0xdfd9cb : 0xc5b79c).box(x, Y - 0.5, z, w + 0.1, h + 0.5, b.kind === 'hedge' ? 0.9 : 0.22, yaw);
       solids.turned(x, z, yaw, w / 2, b.kind === 'hedge' ? 0.45 : 0.12, Y - 0.5, Y + h);
     }
   }

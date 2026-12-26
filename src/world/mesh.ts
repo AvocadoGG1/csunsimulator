@@ -35,6 +35,19 @@ export class Shape {
     for (let k = 0; k < sides; k++) this.quad(at(k + 1, foot, y), at(k, foot, y), at(k, r, y + h), at(k + 1, r, y + h)).quad(at(k + 1, r, y + h), at(k, r, y + h), [x, y + h, z], [x, y + h, z]);
     return this;
   }
+  /** Any three.js geometry, moved into place. */
+  put(g: THREE.BufferGeometry, m = new THREE.Matrix4()): this {
+    const p = g.getAttribute('position'), n = g.getAttribute('normal'), from = this.position.length / 3, v = new THREE.Vector3(), w = new THREE.Vector3(), turn = new THREE.Matrix3().getNormalMatrix(m);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m); w.fromBufferAttribute(n, i).applyMatrix3(turn);
+      if (w.lengthSq() < 1e-9) w.set(0, 1, 0);
+      w.normalize(); this.vertex(v.x, v.y, v.z, w.x, w.y, w.z);
+    }
+    const index = g.getIndex();
+    for (let i = 0; i < (index ? index.count : p.count); i++) this.index.push(from + (index ? index.getX(i) : i));
+    g.dispose();
+    return this;
+  }
   /** Flat polygon at a height, facing up or down. */
   slab(rings: Ring[], y: number, up = true): this {
     const [outer, ...holes] = rings.map((r) => { const o: THREE.Vector2[] = []; for (let i = 0; i < r.length; i += 2) o.push(new THREE.Vector2(r[i], r[i + 1])); return o; });
