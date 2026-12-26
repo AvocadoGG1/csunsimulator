@@ -1,0 +1,33 @@
+{
+  "name": "csun-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A full-size CSUN to walk around in the browser. Unofficial.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "data:fetch": "node tools/fetch.mjs",
+    "data:lidar": "node tools/lidar.mjs",
+    "data:build": "node tools/build.mjs"
+  },
+  "dependencies": {
+    "postprocessing": "^6.39.6",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.172.0",
+    "laz-perf": "^0.0.7",
+    "puppeteer-core": "^26.3.0",
+    "sharp": "^0.35.6",
+    "typescript": "5.7",
+    "vite": "^6.4.6"
+  }
+}

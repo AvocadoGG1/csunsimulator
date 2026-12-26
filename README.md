@@ -1,5 +1,66 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# CSUNSimulator
+# CSUN Simulator
 
-Created in [T3 Code](https://t3.codes).
+California State University, Northridge at full size, in a browser. Walk it, skate it, or fly over it with a jetpack.
+
+![The University Library from the lawn](assets/screenshot.jpg)
+
+Unofficial. Not affiliated with or endorsed by CSUN. Created in [T3 Code](https://t3.codes), inspired by and partly built on [UCSD Simulator](https://github.com/brianzliu/ucsd-simulator).
+
+## Run it
+
+Needs Node 20 or newer.
+
+```
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # static site in dist/
+```
+
+## Controls
+
+| Key | |
+| --- | --- |
+| WASD, mouse | Move, look |
+| Shift / Space / C | Faster / jump or climb / sink with the jetpack |
+| V, or 1 to 4 | Feet, skateboard, scooter, jetpack |
+| E | Talk to someone |
+| M | Map and Matador Passport: click to travel |
+| T, H | Skip two hours; help, time of day and graphics |
+
+Phones get a stick and buttons.
+
+## How the campus is made
+
+Nearly everything comes from open data, so the layout, heights and trees are measured, not guessed.
+
+| Data | Gives |
+| --- | --- |
+| OpenStreetMap | Outlines, names, roads, walks, courts |
+| USGS lidar, 2023 | Ground, roof heights, position and size of about 13,700 trees |
+| USDA NAIP aerial, 2022 | Lawn, paving, soil or asphalt |
+
+`npm run data:fetch`, `data:lidar` and `data:build` rebuild it. The first lidar run downloads about 2,200 tiles into `data/cache`. You only need these to refresh the map; the results are in `public/`.
+
+**What is modelled by hand:** the library, matador statue, entrance signs, fountain and planetarium dome. **What is approximate:** every other facade. Shapes and heights are real, but windows and colours come from a generic pattern chosen in `src/world/buildings.ts`. Buildings have no interiors.
+
+## Where to change things
+
+- `src/world/places.ts`: passport places and their text
+- `src/game/crowd.ts`: what students say (`LINES`)
+- `src/world/buildings.ts`: style and colour of each building
+- `src/world/library.ts`: the example to copy for another hand-made building
+
+## Checks
+
+With `npm run dev` running and Chrome installed:
+
+```
+npm run typecheck
+node tools/play.mjs          # plays with real key presses
+node tools/tour.mjs <folder> # travels to every place, saves pictures
+node tools/shots.mjs <folder> name=x,y,z,tx,ty,tz@hour
+```
+
+Licence: [MIT](LICENSE) for code. Data and assets: [CREDITS.md](CREDITS.md).

@@ -1,0 +1,99 @@
+/** What stops and carries people: walls with a foot and a top, posts, and slopes to walk up. */
+import { groundAt, inRings, ringBounds, type Ring } from './campus';
+
+interface Solid { rings: Ring[]; y0: number; y1: number; box: [number, number, number, number]; /** Height of a slope at a point. */ slope?: (x: number, z: number) => number; mark: number }
+interface Post { x: number; z: number; r: number; y1: number }
+
+const CELL = 12, STEP_UP = 0.55, HEAD = 1.75;
+const key = (i: number, j: number): number => (i + 4096) * 8192 + j + 4096;
+
+class Solids {
+  private readonly walls = new Map<number, Solid[]>();
+  private readonly posts = new Map<number, Post[]>();
+  private mark = 0;
+
+  private each(box: [number, number, number, number], visit: (k: number) => void): void {
+    for (let i = Math.floor(box[0] / CELL); i <= Math.floor(box[2] / CELL); i++) for (let j = Math.floor(box[1] / CELL); j <= Math.floor(box[3] / CELL); j++) visit(key(i, j));
+  }
+  add(rings: Ring[], y0: number, y1: number, slope?: Solid['slope']): void {
+    const solid: Solid = { rings, y0, y1, box: ringBounds(rings[0]), slope, mark: 0 };
+    this.each(solid.box, (k) => { const list = this.walls.get(k); if (list) list.push(solid); else this.walls.set(k, [solid]); });
+  }
+  box(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number): void { this.add([[x0, z0, x1, z0, x1, z1, x0, z1]], y0, y1); }
+  /** A box turned by `yaw` about its middle. */
+  turned(x: number, z: number, yaw: number, halfX: number, halfZ: number, y0: number, y1: number): void {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    this.add([[[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [x + a * halfX * c + b * halfZ * s, z - a * halfX * s + b * halfZ * c])], y0, y1);
+  }
+  post(x: number, z: number, r: number, y1: number): void {
+    const k = key(Math.floor(x / CELL), Math.floor(z / CELL)), list = this.posts.get(k), post = { x, z, r, y1 };
+    if (list) list.push(post); else this.posts.set(k, [post]);
+  }
+
+  /** The highest thing under a point that feet at `y` can stand on. */
+  floor(x: number, z: number, y: number): number {
+    let best = groundAt(x, z);
+    for (const s of this.walls.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
+      if (x < s.box[0] || x > s.box[2] || z < s.box[1] || z > s.box[3]) continue;
+      const top = s.slope ? s.slope(x, z) : s.y1;
+      if (top > best && top <= y + STEP_UP && inRings(x, z, s.rings)) best = top;
+    }
+    return best;
+  }
+
+  /** Moves a body of radius `r` out of whatever it has walked into. */
+  push(at: { x: number; z: number }, y: number, r: number): boolean {
+    let hit = false;
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      this.mark++;
+      const i0 = Math.floor((at.x - r) / CELL), i1 = Math.floor((at.x + r) / CELL), j0 = Math.floor((at.z - r) / CELL), j1 = Math.floor((at.z + r) / CELL);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const s of this.walls.get(key(i, j)) ?? []) {
+        if (s.mark === this.mark || s.slope) continue;
+        s.mark = this.mark;
+        if (s.y1 <= y + STEP_UP || s.y0 >= y + HEAD || at.x < s.box[0] - r || at.x > s.box[2] + r || at.z < s.box[1] - r || at.z > s.box[3] + r) continue;
+        const within = inRings(at.x, at.z, s.rings);
+        let best = within ? 1e9 : r, nx = 0, nz = 0;
+        for (const ring of s.rings) for (let a = 0, b = ring.length - 2; a < ring.length; b = a, a += 2) {
+          const ex = ring[a] - ring[b], ez = ring[a + 1] - ring[b + 1], l = ex * ex + ez * ez || 1;
+          const t = Math.max(0, Math.min(1, ((at.x - ring[b]) * ex + (at.z - ring[b + 1]) * ez) / l));
+          const dx = at.x - ring[b] - ex * t, dz = at.z - ring[b + 1] - ez * t, d = Math.hypot(dx, dz);
+          if (d < best) { best = d; if (d > 1e-5) { nx = dx / d; nz = dz / d; } else { const q = Math.sqrt(l); nx = ez / q; nz = -ex / q; } }
+        }
+        if (within ? best < 1e9 : best < r) {
+          const by = within ? -(best + r) : r - best;
+          at.x += nx * by; at.z += nz * by; moved = hit = true;
+        }
+      }
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const p of this.posts.get(key(i, j)) ?? []) {
+        const dx = at.x - p.x, dz = at.z - p.z, d = Math.hypot(dx, dz), gap = p.r + r;
+        if (d < gap && p.y1 > y + STEP_UP) { const k = d > 1e-4 ? (gap - d) / d : 0; at.x += dx * k; at.z += dz * k; moved = hit = true; }
+      }
+      if (!moved) break;
+    }
+    return hit;
+  }
+
+  /** The nearest spot with elbow room, so nobody arrives inside a wall. */
+  open(x: number, z: number, room = 1.1): { x: number; z: number } {
+    for (let k = 0; k < 900; k++) {
+      const a = k * 2.4, d = Math.sqrt(k) * 1.5, at = { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d };
+      if (!this.push({ ...at }, groundAt(at.x, at.z), room)) return at;
+    }
+    return { x, z };
+  }
+
+  /** How far a camera can back off from a point along a unit direction before a wall. */
+  clear(x: number, y: number, z: number, dx: number, dy: number, dz: number, far: number): number {
+    for (let d = 0.6; d < far; d += 0.3) {
+      const X = x + dx * d, Y = y + dy * d, Z = z + dz * d;
+      if (Y < groundAt(X, Z) + 0.15) return Math.max(0.5, d - 0.3);
+      for (const s of this.walls.get(key(Math.floor(X / CELL), Math.floor(Z / CELL))) ?? []) {
+        if (X < s.box[0] || X > s.box[2] || Z < s.box[1] || Z > s.box[3]) continue;
+        if (Y > s.y0 - 0.2 && Y < (s.slope ? s.slope(X, Z) : s.y1) + 0.2 && s.y1 - s.y0 > 1.2 && inRings(X, Z, s.rings)) return Math.max(0.5, d - 0.45);
+      }
+    }
+    return far;
+  }
+}
+export const solids = new Solids();
