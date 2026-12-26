@@ -1,7 +1,7 @@
 /** Things that lie on the ground: road paint, courts, running track, parking stalls and water. */
 import * as THREE from 'three';
 import { loadVehicleTextures } from '../engine/vehicleMaterials';
-import { campus, groundAt, inRings, ringArea, ringBounds, type Ring } from './campus';
+import { campus, groundAt, inRings, onRoad, ringArea, ringBounds, type Ring } from './campus';
 import { decal, matte, Tiled } from './mesh';
 import { solids } from './solids';
 
@@ -39,11 +39,9 @@ export function buildSurfaces(): THREE.Group {
     }
   }
   // Zebra bars where a walk crosses a street.
-  const cars = campus.roads.filter((r) => r.kind === 'main' || r.kind === 'street' || r.kind === 'service');
-  const onRoad = (x: number, z: number): boolean => cars.some((r) => { for (let i = 2; i < r.p.length; i += 2) { const ex = r.p[i] - r.p[i - 2], ez = r.p[i + 1] - r.p[i - 1], t = Math.max(0, Math.min(1, ((x - r.p[i - 2]) * ex + (z - r.p[i - 1]) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(x - r.p[i - 2] - ex * t, z - r.p[i - 1] - ez * t) < r.w / 2 - 0.2) return true; } return false; });
   for (const w of campus.walks) if (w.kind === 'cross') for (let i = 2; i < w.p.length; i += 2) {
     const [ax, az, bx, bz] = [w.p[i - 2], w.p[i - 1], w.p[i], w.p[i + 1]], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l;
-    for (let d = 0.5; d < l - 0.3; d += 1.2) { const x = ax + ux * d, z = az + uz * d; if (onRoad(x, z)) paint.at(x, z).paint(WHITE).stripe(x + uz * 1.5, z - ux * 1.5, x - uz * 1.5, z + ux * 1.5, 0.55, LIFT); }
+    for (let d = 0.5; d < l - 0.3; d += 1.2) { const x = ax + ux * d, z = az + uz * d; if (onRoad(x, z, -0.2, ['main', 'street', 'service'])) paint.at(x, z).paint(WHITE).stripe(x + uz * 1.5, z - ux * 1.5, x - uz * 1.5, z + ux * 1.5, 0.55, LIFT); }
   }
   // Stall lines beside every parked place.
   for (const [x, z, yaw] of campus.cars) {

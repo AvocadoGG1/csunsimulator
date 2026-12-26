@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { buildArchitecture } from './architecture';
 import { buildAtec } from './atec';
-import { campus, groundAt, inRing, lawnAt } from './campus';
+import { campus, groundAt, indoors, lawnAt, onRoad } from './campus';
 import { matte, Shape, Tiled } from './mesh';
 import { PLACES } from './places';
 import { buildSculptures, LETTERS } from './sculptures';
@@ -27,7 +27,7 @@ function entrance(x: number, z: number, yaw: number): THREE.Group {
 export const lampUniform = { value: 0 };
 /** Lamps along the walks, with a pool of light on the ground after dark. */
 function lamps(tiled: Tiled, bulbs: THREE.Vector3[]): void {
-  const spots: [number, number][] = [], blocked = (x: number, z: number): boolean => campus.buildings.some((b) => b.kind !== 'canopy' && inRing(x, z, b.tiers[0].rings[0])) || campus.roads.some((r) => { for (let i = 0; i < r.p.length - 2; i += 2) { const ex = r.p[i + 2] - r.p[i], ez = r.p[i + 3] - r.p[i + 1], t = Math.max(0, Math.min(1, ((x - r.p[i]) * ex + (z - r.p[i + 1]) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(x - r.p[i] - ex * t, z - r.p[i + 1] - ez * t) < r.w / 2 + 0.3) return true; } return false; });
+  const spots: [number, number][] = [];
   for (const w of campus.walks) {
     if (w.kind) continue;
     let left = 9, side = 1;
@@ -36,7 +36,7 @@ function lamps(tiled: Tiled, bulbs: THREE.Vector3[]): void {
       for (; left < l; left += 27) {
         side = -side;
         const o = side * (w.w / 2 + 0.7), x = ax + dx / l * left - dz / l * o, z = az + dz / l * left + dx / l * o;
-        if (x < -400 || x > 640 || z < -1400 || z > 480 || Math.abs(x) < 64 && z > -52 && z < 0 || spots.some(([X, Z]) => Math.hypot(X - x, Z - z) < 19) || blocked(x, z)) continue;
+        if (x < -400 || x > 640 || z < -1400 || z > 480 || Math.abs(x) < 64 && z > -52 && z < 0 || spots.some(([X, Z]) => Math.hypot(X - x, Z - z) < 19) || indoors(x, z) || onRoad(x, z, 0.3)) continue;
         spots.push([x, z]);
       }
       left -= l;

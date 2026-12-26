@@ -6,7 +6,7 @@ import { bakeFigure, FigureBatch, figureMaterial } from '../people/figures';
 import { Person } from '../people/person';
 import { wrapAngle } from '../people/quat';
 import { BAGS, type Look, TOPS } from '../people/wardrobe';
-import { campus, groundAt, inRing } from '../world/campus';
+import { campus, groundAt, indoors } from '../world/campus';
 import { solids } from '../world/solids';
 
 interface Edge { a: number; b: number; ax: number; az: number; bx: number; bz: number; l: number; w: number }
@@ -55,7 +55,7 @@ export class Crowd {
       if (l < 0.3) continue;
       const mx = (ax + bx) / 2, mz = (az + bz) / 2;
       // Covered passages and mapped ways inside buildings are left to the survey.
-      if (campus.buildings.some((b) => b.kind !== 'canopy' && inRing(mx, mz, b.tiers[0].rings[0]))) continue;
+      if (indoors(mx, mz)) continue;
       const a = node(ax, az), b = node(bx, bz), e = this.edges.length;
       this.edges.push({ a, b, ax, az, bx, bz, l, w: w.w });
       this.links[a].push(e); this.links[b].push(e);

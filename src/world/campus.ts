@@ -73,6 +73,49 @@ export function inRing(x: number, z: number, r: Ring): boolean {
   }
   return c;
 }
+/** Lists what stands near a spot, so that a question about it need not go through the whole campus. */
+class Squares<T> {
+  private readonly lists = new Map<number, T[]>();
+  constructor(private readonly size: number) {}
+  add(item: T, x0: number, z0: number, x1: number, z1: number): void {
+    const { size } = this;
+    for (let i = Math.floor(x0 / size); i <= Math.floor(x1 / size); i++) for (let j = Math.floor(z0 / size); j <= Math.floor(z1 / size); j++) {
+      const k = i * 65536 + j, list = this.lists.get(k);
+      if (list) list.push(item); else this.lists.set(k, [item]);
+    }
+  }
+  at(x: number, z: number): readonly T[] { return this.lists.get(Math.floor(x / this.size) * 65536 + Math.floor(z / this.size)) ?? []; }
+}
+
+let footprints: Squares<Ring> | undefined;
+/** Whether a point is inside a building. Canopies do not count. */
+export function indoors(x: number, z: number): boolean {
+  if (!footprints) {
+    footprints = new Squares(48);
+    for (const b of campus.buildings) if (b.kind !== 'canopy') footprints.add(b.tiers[0].rings[0], ...ringBounds(b.tiers[0].rings[0]));
+  }
+  return footprints.at(x, z).some((r) => inRing(x, z, r));
+}
+
+type RoadPart = { ax: number; az: number; ex: number; ez: number; w: number; kind: string };
+/** Room for the widest `spare` below. */
+const VERGE = 1;
+let carriageways: Squares<RoadPart> | undefined;
+/** Whether a point is on a road, or no more than `spare` metres beside it. */
+export function onRoad(x: number, z: number, spare: number, kinds?: readonly string[]): boolean {
+  if (!carriageways) {
+    carriageways = new Squares(24);
+    for (const { p, w, kind } of campus.roads) for (let i = 2; i < p.length; i += 2) {
+      const ax = p[i - 2], az = p[i - 1], ex = p[i] - ax, ez = p[i + 1] - az, out = w / 2 + VERGE;
+      carriageways.add({ ax, az, ex, ez, w, kind }, Math.min(ax, p[i]) - out, Math.min(az, p[i + 1]) - out, Math.max(ax, p[i]) + out, Math.max(az, p[i + 1]) + out);
+    }
+  }
+  return carriageways.at(x, z).some(({ ax, az, ex, ez, w, kind }) => {
+    if (kinds && !kinds.includes(kind)) return false;
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
+    return Math.hypot(x - ax - ex * t, z - az - ez * t) < w / 2 + spare;
+  });
+}
 export const inRings = (x: number, z: number, rings: Ring[]): boolean => inRing(x, z, rings[0]) && !rings.slice(1).some((h) => inRing(x, z, h));
 export function ringBounds(r: Ring): [number, number, number, number] {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
