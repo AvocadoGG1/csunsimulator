@@ -106,6 +106,9 @@ export function createGround(anisotropy: number): THREE.Group {
   g.computeVertexNormals();
   far.geometry = g; (far.material as THREE.Material).side = THREE.DoubleSide;
   group.add(far);
+  // After what stands on it, so the scans are not worked out where nobody sees them.
+  // At the same depth, what stands on it wins.
+  for (const part of group.children as THREE.Mesh[]) { part.renderOrder = 50; (part.material as THREE.Material).depthFunc = THREE.LessDepth; }
   return group;
 }
 
@@ -133,7 +136,7 @@ export function createMountains(): { mesh: THREE.Mesh; update(tint: THREE.Color,
   const uniforms = { uHaze: { value: new THREE.Color() }, uNight: { value: 0 } };
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide, depthWrite: false,
-    vertexShader: 'attribute float shade; varying float vShade; varying float vUp; void main() { vShade = shade; vUp = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'attribute float shade; varying float vShade; varying float vUp; void main() { vShade = shade; vUp = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
     fragmentShader: `uniform vec3 uHaze; uniform float uNight; varying float vShade; varying float vUp;
       void main() {
         vec3 rock = mix(vec3(0.17, 0.155, 0.10), vec3(0.30, 0.25, 0.16), vShade) * mix(1.0, 0.03, uNight);
@@ -142,6 +145,6 @@ export function createMountains(): { mesh: THREE.Mesh; update(tint: THREE.Color,
         #include <colorspace_fragment>
       }`,
   }));
-  mesh.renderOrder = -9; mesh.frustumCulled = false;
+  mesh.renderOrder = 91; mesh.frustumCulled = false;
   return { mesh, update(tint, night) { uniforms.uHaze.value.copy(tint); uniforms.uNight.value = night; } };
 }

@@ -14,6 +14,8 @@ const SKY_VERTEX_SHADER = /* glsl */ `
   void main() {
     vWorldDir = position;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    // As far away as can be, so it only fills what is still empty.
+    gl_Position.z = gl_Position.w;
   }
 `;
 
@@ -100,7 +102,8 @@ export function createSkyDome(): SkyDomeHandle {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'SkyDome';
   mesh.frustumCulled = false;
-  mesh.renderOrder = -10;
+  // After everything solid: the clouds are dear, and most of them are hidden.
+  mesh.renderOrder = 90;
 
   return {
     mesh,
