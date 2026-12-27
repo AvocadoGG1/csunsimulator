@@ -134,7 +134,7 @@ export class Body {
   readonly at: Float32Array;
   private readonly texture: THREE.DataTexture;
   private readonly data: Float32Array;
-  private level = 0;
+  level = 0;
 
   constructor(template: PersonTemplate) {
     this.template = template;
@@ -187,6 +187,7 @@ export class Body {
     return this.data[(TINT_ROW * TEXELS + peopleAssets().parts.indexOf(part)) * 4 + 3] > 0;
   }
 
+  /** 0 has every triangle, 1 two fifths of them. */
   setLevel(level: number): void {
     if (level === this.level) return;
     this.level = level;

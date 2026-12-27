@@ -131,6 +131,8 @@ export class Crowd {
         if (talk) w.yaw += wrapAngle(Math.atan2(player.x - w.x, player.z - w.z) - w.yaw) * Math.min(1, dt * 5);
         w.body.pose = talk ? 'talk' : w.still ? (w.n % 3 ? 'phone' : 'crossed') : w.n % 7 === 0 ? 'phone' : w.look.bag !== null && w.n % 3 === 0 ? 'straps' : 'stand';
         w.body.speaking = talk; w.body.gaze = talk || d < 3 ? this.gaze.set(player.x, player.y + 1.6, player.z) : null;
+        // Farther off, two fifths of the triangles look the same. Only a phone in the hand does not.
+        w.body.body.setLevel(w.body.pose === 'phone' || d < 14 ? 0 : d > 16 ? 1 : w.body.body.level);
         w.body.update(dt, w.x, w.y, w.z, w.yaw, (x, z) => solids.floor(x, z, w.y + 0.2));
       } else {
         const b = this.batches[w.batch], i = b.count;
