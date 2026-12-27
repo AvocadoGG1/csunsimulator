@@ -82,6 +82,7 @@ function chooseTemplate(look: Look, random: () => number): PersonTemplate {
   if (look.template) {
     const exact = byId.get(look.template);
     if (exact) return exact;
+    console.warn(`${look.template} is not in tools/cast.mjs, so someone else stands in.`);
   }
   const masculine = look.masculine ?? random() < 0.5;
   let pool = templates.filter((t) => t.id !== 'player' && t.masculine === masculine && (!look.family || t.family === look.family));

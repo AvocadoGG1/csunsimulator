@@ -1,11 +1,13 @@
 /**
  * Loads the people built by scripts/build_people.py (MakeHuman CC0 assets, see docs/people.md).
+ * Only those named in tools/cast.mjs are in the files the game loads.
  * Every person of one template shares its geometry. Colours and hidden add-ons live in the bone texture.
  */
 import * as THREE from 'three';
 import { graphics, handheld } from '../engine/device';
 import { fetchBlob, fetchCampus, fetchCampusJson } from '../engine/download';
 import { letGo } from '../engine/letGo';
+import { unpack } from '../engine/packFormat';
 import { loadPhoneTextures, phoneTexture } from '../engine/phoneTextures';
 import { loadBeachwear, type Beachwear } from './beachwear';
 
@@ -149,10 +151,10 @@ function buildTemplate(record: TemplateRecord, bin: ArrayBuffer): PersonTemplate
 }
 
 async function load(): Promise<PeopleAssets> {
-  const manifest = await fetchCampusJson<PeopleManifest>(`${FOLDER}people.json`);
+  const manifest = await fetchCampusJson<PeopleManifest>(`${FOLDER}cast.json`);
   const boneIndex = Object.fromEntries(manifest.bones.map((b, i) => [b[0], i]));
   const [bin, layers, beachwear] = await Promise.all([
-    fetchCampus(`${FOLDER}people.bin.gz`), loadLayers(manifest), loadBeachwear(`${FOLDER}beachwear.bin.gz`, manifest.layers, manifest.parts, boneIndex),
+    fetchCampus(`${FOLDER}cast.bin.gz`).then(unpack), loadLayers(manifest), loadBeachwear(`${FOLDER}beachwear.bin.gz`, manifest.layers, manifest.parts, boneIndex),
   ]);
   const templates = manifest.people.map((record) => buildTemplate(record, bin));
   const means = new Map(manifest.layers.map((name, i) => [name, manifest.means[i]]));

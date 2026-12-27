@@ -59,6 +59,7 @@ With `npm run dev` running and Chrome installed:
 
 ```
 npm run typecheck
+node tools/cast.mjs          # packs the people the game uses, after giving someone new a part
 node tools/play.mjs          # plays with real key presses
 node tools/tour.mjs <folder> # travels to every place, saves pictures
 node tools/shots.mjs <folder> name=x,y,z,tx,ty,tz@hour
