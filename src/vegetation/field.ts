@@ -153,6 +153,8 @@ export class VegetationField extends THREE.LOD {
     if (detailed) {
       layer.near = createMesh(archetype.near, this.nearMaterial);
       layer.near.visible = false;
+      // Shaders are built for coloured plants from the start.
+      layer.near.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(0), 3);
       layer.near.frustumCulled = false;
     }
     this.plantLayers.push(layer);

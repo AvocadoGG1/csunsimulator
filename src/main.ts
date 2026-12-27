@@ -5,6 +5,7 @@ import { computeTimeOfDayLighting, LightingRig } from './engine/lighting';
 import { drawn, loadQuality, setQuality } from './engine/quality';
 import { CampusRenderer } from './engine/renderer';
 import { createSkyDome } from './engine/skyShader';
+import { preloadVehicleTextures } from './engine/vehicleMaterials';
 import { FollowCamera } from './game/camera';
 import { Crowd } from './game/crowd';
 import { Input } from './game/input';
@@ -43,13 +44,17 @@ const ui = new Ui({
 });
 
 async function begin(): Promise<void> {
+  // Draws nothing yet, but builds the shaders of the smoothing and the glow while the files arrive.
+  renderer.render(0);
   onDownload((done, total) => ui.progress(0.55 * done / total, 'Unrolling the map'));
-  await Promise.all([loadCampus(), preloadPeople(), loadTrees(), document.fonts.load('700 20px "Radio Canada Big"').catch(() => null)]);
-  const root = new THREE.Group();
+  await Promise.all([loadCampus(), preloadPeople(), loadTrees(), preloadVehicleTextures(), document.fonts.load('700 20px "Radio Canada Big"').catch(() => null)]);
+  const root = new THREE.Group(), rig = new LightingRig(scene);
   const step = async (share: number, what: string, job: () => THREE.Object3D): Promise<void> => {
     ui.progress(share, what);
     await new Promise((r) => setTimeout(r, 16));
-    root.add(job());
+    const part = job();
+    root.add(part);
+    renderer.prepare(part, scene, camera);
   };
   await step(0.6, 'Levelling the ground', () => createGround(renderer.webglRenderer.capabilities.getMaxAnisotropy()));
   await step(0.66, 'Raising 2,000 buildings', buildBuildings);
@@ -59,7 +64,7 @@ async function begin(): Promise<void> {
   await step(0.86, 'Filling the parking lots', buildParkedCars);
   await step(0.9, 'Polishing the matador', buildLandmarks);
   scene.add(root);
-  const grass = new Grass(), traffic = new Traffic(), mountains = createMountains(), sky = createSkyDome(), rig = new LightingRig(scene);
+  const grass = new Grass(), traffic = new Traffic(), mountains = createMountains(), sky = createSkyDome();
   scene.add(grass.mesh, traffic.group, mountains.mesh, sky.mesh);
   ui.progress(0.95, 'Waking the students');
   await new Promise((r) => setTimeout(r, 16));
@@ -72,7 +77,7 @@ async function begin(): Promise<void> {
 
   let look = query.get('look')?.split(',').map(Number);
   let last = performance.now(), tick = 0;
-  const frame = (now: number): void => {
+  const advance = (now: number): number => {
     // The first frame may be stamped before the clock was read, and a step back in time breaks the poses.
     const real = Math.max(0, now - last) / 1000, dt = Math.min(0.05, real);
     last = now;
@@ -95,7 +100,10 @@ async function begin(): Promise<void> {
     mountains.mesh.position.set(camera.position.x, 0, camera.position.z); mountains.update(rig.fog.color, night);
     haze.update(camera, rig.fog.far);
     renderer.updateAdaptiveQuality(real);
-    renderer.render(dt);
+    return dt;
+  };
+  const frame = (now: number): void => {
+    renderer.render(advance(now));
     if (now - tick > 90) { ui.setClock(hour); if (playing) ui.update((now - tick) / 1000, player.position.x, player.position.y - groundAt(player.position.x, player.position.z), player.position.z, player.yaw, follow.yaw, RIDE[player.mode], crowd.nearest(player.position) !== null); tick = now; }
     requestAnimationFrame(frame);
   };
@@ -111,10 +119,17 @@ async function begin(): Promise<void> {
     else if (code === 'KeyE') { const w = crowd.nearest(player.position); if (w) ui.say(crowd.talk(w)); }
   };
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+  // Everything stands where the first picture shows it. What the steps above did not ask for is asked for now.
+  // That picture also sends the campus to the graphics card. It should not fall on the first steps of the player.
+  const dt = advance(performance.now());
+  renderer.prepare(scene, scene, camera);
+  await renderer.prepared();
+  renderer.render(dt);
+  last = performance.now();
+  requestAnimationFrame(frame);
   ui.progress(1, 'Ready');
   ui.ready();
   // For the checks in tools/ and for the curious.
   Object.assign(window, { sim: { player, follow, renderer, input, traffic, crowd, ui, scene, setHour: (h: number) => { hour = h; }, look: (v?: number[]) => { look = v; } } });
-  requestAnimationFrame(frame);
 }
 begin().catch((error) => { console.error(error); ui.failed('The campus could not be loaded. Reload the page to try again.'); });

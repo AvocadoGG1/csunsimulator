@@ -39,6 +39,9 @@ class ColourSmoothing extends SMAAEffect {
 // One pixel that is not a number would spread through the glow until the whole picture is black.
 THREE.ShaderChunk.opaque_fragment += '\nif (!(dot(abs(gl_FragColor.rgb), vec3(1.0)) < 1.0e4)) gl_FragColor = vec4(vec3(0.0), 1.0);';
 
+/** The side the renderer draws into the shadow map. */
+const shadowSide = (m: THREE.Material): THREE.Side => m.shadowSide ?? (m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide);
+
 /** Draws the scene: smoothing, bloom, tone mapping and the colour grade, with a view distance the machine can hold. */
 export class CampusRenderer {
   public readonly webglRenderer: THREE.WebGLRenderer;
@@ -162,6 +165,45 @@ export class CampusRenderer {
   private uploadMesh?: THREE.Mesh;
   private uploadTarget?: THREE.WebGLRenderTarget;
   private readonly uploadCamera = new THREE.PerspectiveCamera();
+
+  /**
+   * Asks for every shader that `part` will need, and returns at once. The browser builds them side by side in the background.
+   * Left to the first frame they are built one after the other, and the page stands still until the last is done.
+   */
+  public prepare(part: THREE.Object3D, scene: THREE.Scene, camera: THREE.Camera): void {
+    const shown = new Map<string, THREE.Mesh>(), casting = new Map<string, THREE.Mesh>();
+    part.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return;
+      const kind = [o instanceof THREE.InstancedMesh && (o.instanceColor ? 2 : 1), o instanceof THREE.SkinnedMesh, o.receiveShadow].join();
+      shown.set(`${o.material.uuid},${kind}`, o);
+      if (o.castShadow) casting.set(`${o.customDepthMaterial?.uuid ?? shadowSide(o.material)},${kind}`, o);
+    });
+    const r = this.webglRenderer, target = r.getRenderTarget(), { fog } = scene, list = new THREE.Group();
+    // Shaders depend on where they draw to. The scene goes into the first buffer of the composer.
+    r.setRenderTarget(this.composer.inputBuffer);
+    list.children = [...shown.values()];
+    r.compile(list, camera, scene);
+    // The shadow pass draws the same meshes with other materials, and knows no fog.
+    scene.fog = null;
+    const own = [...casting.values()].map((mesh) => [mesh, mesh.material] as const);
+    for (const [mesh, material] of own) {
+      const side = shadowSide(material as THREE.Material);
+      mesh.material = mesh.customDepthMaterial ?? (this.depthMaterials[side] ??= new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
+      (mesh.material as THREE.Material).side = side;
+      list.children = [mesh];
+      r.compile(list, camera, scene);
+    }
+    for (const [mesh, material] of own) mesh.material = material;
+    scene.fog = fog;
+    r.setRenderTarget(target);
+  }
+  private readonly depthMaterials: Partial<Record<THREE.Side, THREE.MeshDepthMaterial>> = {};
+
+  /** Waits until the shaders asked for so far are built. Gives up after a while: they are then finished when first drawn. */
+  public async prepared(): Promise<void> {
+    const until = performance.now() + 45000, building = (): boolean => (this.webglRenderer.info.programs as unknown as { isReady(): boolean }[]).some((p) => !p.isReady());
+    while (building() && performance.now() < until && !this.webglRenderer.getContext().isContextLost()) await new Promise((r) => setTimeout(r, 15));
+  }
 
   public renderNeutral(scene: THREE.Scene, camera: THREE.Camera): void {
     this.webglRenderer.setRenderTarget(null);

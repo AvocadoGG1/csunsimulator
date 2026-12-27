@@ -117,7 +117,8 @@ function smaller(img: HTMLImageElement): HTMLImageElement | HTMLCanvasElement {
 function hydrateTextureAsync(
   target: THREE.Texture,
   url: string,
-  options: { isEnvMap?: boolean; wrapS?: THREE.Wrapping; wrapT?: THREE.Wrapping } = {}
+  options: { isEnvMap?: boolean; wrapS?: THREE.Wrapping; wrapT?: THREE.Wrapping } = {},
+  settled: () => void = () => {}
 ): void {
   target.colorSpace = THREE.SRGBColorSpace;
   if (options.isEnvMap) {
@@ -134,7 +135,7 @@ function hydrateTextureAsync(
     target.anisotropy = 4;
   }
 
-  if (typeof Image === 'undefined') return;
+  if (typeof Image === 'undefined') { settled(); return; }
 
   try {
     const imgLoader = new THREE.ImageLoader();
@@ -147,18 +148,29 @@ function hydrateTextureAsync(
         // The reflections of a phone are a quarter of the size, which its small screen does not show.
         target.image = handheld ? smaller(img) : img;
         target.needsUpdate = true;
+        settled();
       },
       undefined,
       (err) => {
         console.warn(`[vehicleMaterials] Failed to load texture ${url}:`, err);
+        settled();
       }
     );
   } catch {
     // Headless environment without browser image loader: keep procedural fallback
+    settled();
   }
 }
 
 let cachedVehicleTextures: VehicleTextures | null = null;
+let envReady: Promise<void> | undefined;
+
+/** Waits for the picture of the sky. Shaders depend on its size, so whatever is built before it arrives is built twice. */
+export async function preloadVehicleTextures(): Promise<void> {
+  loadVehicleTextures();
+  // The drawn sky stands in for a picture that never comes.
+  await Promise.race([envReady, new Promise((resolve) => setTimeout(resolve, 10000))]);
+}
 let cachedMaterialLib: VehicleMaterialLibrary | null = null;
 
 /**
@@ -170,7 +182,7 @@ export function loadVehicleTextures(): VehicleTextures {
   const envMap = createEnvTexture();
   const wheelRim = createWheelRimTexture();
 
-  hydrateTextureAsync(envMap, '/textures/vehicle_env.jpg', { isEnvMap: true });
+  envReady = new Promise((resolve) => hydrateTextureAsync(envMap, '/textures/vehicle_env.jpg', { isEnvMap: true }, resolve));
 
   cachedVehicleTextures = { envMap, wheelRim };
   return cachedVehicleTextures;
