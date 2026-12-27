@@ -39,7 +39,9 @@ interface PeopleManifest {
   parts: PartName[];
   layers: string[];
   means: [number, number, number][];
+  /** How many pictures each strip holds, and where each layer is among all of them. */
   strips: number[];
+  pictures: number[];
   layerSize: number;
   people: TemplateRecord[];
 }
@@ -91,7 +93,8 @@ async function loadLayers(manifest: PeopleManifest): Promise<THREE.Texture> {
   if (graphics.packed) { await loadPhoneTextures(); return phoneTexture('people')!; }
   const size = manifest.layerSize / (handheld ? 2 : 1);
   const depth = manifest.layers.length;
-  const data = new Uint8Array(size * size * 4 * depth);
+  const bytes = size * size * 4;
+  const data = new Uint8Array(bytes * depth);
   let first = 0;
   const starts = manifest.strips.map((count) => { const at = first; first += count; return at; });
   const loadStrip = async (k: number): Promise<void> => {
@@ -99,9 +102,12 @@ async function loadLayers(manifest: PeopleManifest): Promise<THREE.Texture> {
       pixels(`${FOLDER}layers-${k}.webp`), pixels(`${FOLDER}layers-${k}-alpha.webp`),
     ]);
     if (handheld) [colour, alpha] = [halved(colour), halved(alpha)];
-    const at = starts[k] * size * size * 4;
-    data.set(colour.data, at);
-    for (let i = 3; i < alpha.data.length; i += 4) data[at + i] = alpha.data[i - 3];
+    manifest.pictures.forEach((picture, layer) => {
+      const row = picture - starts[k], from = row * bytes, at = layer * bytes;
+      if (row < 0 || row >= manifest.strips[k]) return;
+      data.set(colour.data.subarray(from, from + bytes), at);
+      for (let i = 3; i < bytes; i += 4) data[at + i] = alpha.data[from + i - 3];
+    });
   };
   // A phone unpacks one strip at a time, because each takes 32 MB until it is copied.
   if (handheld) for (const k of starts.keys()) await loadStrip(k);

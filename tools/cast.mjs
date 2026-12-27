@@ -1,6 +1,7 @@
 /**
  * Picks the people who appear in the game out of public/people/people.* and packs them into public/people/cast.*, which is
- * all the game downloads. No number changes: they are only put in an order that packs better (src/engine/packFormat.ts).
+ * all the game downloads. They are put in an order that packs better (src/engine/packFormat.ts), and only the pictures of
+ * skin and clothes that somebody here wears are listed, so that the others take no room on the graphics card.
  * Run it again after giving someone new a part: node tools/cast.mjs
  */
 import fs from 'node:fs';
@@ -21,6 +22,17 @@ function reorder(bytes, width, lag) {
   return out;
 }
 
+/** The pictures these people use, by their place in people.json. Swimmers also wear `small` and `shorts` (src/people/beachwear.ts). */
+const worn = new Set(['small', 'shorts'].map((name) => manifest.layers.indexOf(name)));
+for (const id of CAST) {
+  const record = manifest.people.find((p) => p.id === id);
+  if (!record) throw new Error(`Nobody is called ${id}.`);
+  for (const layer of bin.subarray(record.layer, record.layer + record.vertices)) worn.add(layer);
+  for (const name of Object.values(record.layers)) worn.add(manifest.layers.indexOf(name));
+}
+if (worn.has(-1)) throw new Error('Someone wears a picture that people.json does not list.');
+const pictures = [...worn].sort((a, b) => a - b);
+
 const head = [], data = [];
 let size = 0;
 const add = (from, length, width, lag) => {
@@ -32,9 +44,12 @@ const add = (from, length, width, lag) => {
   size += bytes.length;
   return at;
 };
+for (const id of CAST) {
+  const { layer, vertices } = manifest.people.find((p) => p.id === id);
+  for (let i = layer; i < layer + vertices; i++) bin[i] = pictures.indexOf(bin[i]);
+}
 const people = CAST.map((id) => {
   const record = manifest.people.find((p) => p.id === id);
-  if (!record) throw new Error(`Nobody is called ${id}.`);
   const n = record.vertices, total = record.levels.reduce((a, b) => a + b, 0);
   return {
     ...record,
@@ -48,5 +63,5 @@ top.write('UCPK', 0, 'latin1');
 top.writeUInt32LE(head.length, 4);
 head.flat().forEach((v, i) => top.writeUInt32LE(v, 8 + i * 4));
 fs.writeFileSync(`${FOLDER}cast.bin.gz`, zlib.gzipSync(Buffer.concat([top, ...data]), { level: 9 }));
-fs.writeFileSync(`${FOLDER}cast.json`, JSON.stringify({ ...manifest, people }));
-console.log(`${people.length} people, ${(fs.statSync(`${FOLDER}cast.bin.gz`).size / 1e6).toFixed(2)} MB`);
+fs.writeFileSync(`${FOLDER}cast.json`, JSON.stringify({ ...manifest, layers: pictures.map((i) => manifest.layers[i]), means: pictures.map((i) => manifest.means[i]), pictures, people }));
+console.log(`${people.length} people, ${pictures.length} pictures, ${(fs.statSync(`${FOLDER}cast.bin.gz`).size / 1e6).toFixed(2)} MB`);
