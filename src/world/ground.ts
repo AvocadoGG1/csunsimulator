@@ -10,6 +10,8 @@ export function createGround(anisotropy: number): THREE.Group {
   void loadGroundDetail();
   const cover = new THREE.Texture(coverImage);
   cover.flipY = false; cover.anisotropy = Math.min(8, anisotropy); cover.colorSpace = THREE.NoColorSpace; cover.needsUpdate = true;
+  // The pixels live on the GPU after the first upload.
+  cover.onUpdate = () => { coverImage.close(); cover.onUpdate = null!; };
   const material = new THREE.MeshStandardMaterial({ roughness: 0.94 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, groundDetailUniforms, { uCover: { value: cover }, uWindow: { value: new THREE.Vector4(world.x0, world.z0, world.x1 - world.x0, world.z1 - world.z0) } });

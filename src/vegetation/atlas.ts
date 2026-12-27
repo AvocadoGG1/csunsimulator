@@ -38,8 +38,8 @@ export function cellUv(cell: AtlasCell, s: number, t: number): [number, number] 
 export interface PlantTextures { leaves: THREE.Texture; relief: THREE.Texture; bark: { value: THREE.Texture } }
 
 const loadImage = (name: string) => fetchImage(`/textures/plants/${name}.webp`);
-let images: Promise<HTMLImageElement[]> | undefined;
-let ready: HTMLImageElement[] | undefined;
+let images: Promise<ImageBitmap[]> | undefined;
+let ready: ImageBitmap[] | undefined;
 let barkData: Uint8Array<ArrayBuffer> | undefined;
 
 /** Loads the scans before the world is built. */
@@ -57,6 +57,7 @@ export function preloadPlantTextures(): Promise<unknown> {
       loaded.slice(2).forEach((image, i) => {
         ctx.drawImage(image, 0, 0);
         barkData!.set(ctx.getImageData(0, 0, canvas.width, canvas.height).data, i * bytes);
+        image.close();
       });
     }
     ready = loaded;
@@ -68,7 +69,7 @@ export function preloadPlantTextures(): Promise<unknown> {
 export function createPlantTextures(): PlantTextures {
   const [leaves, relief, trunks] = [phoneTexture('leaves'), phoneTexture('leaves_surface'), phoneTexture('bark')];
   if (leaves && relief && trunks) return { leaves, relief, bark: { value: trunks } };
-  const texture = (image: HTMLImageElement | undefined, colorSpace: THREE.ColorSpace): THREE.Texture => {
+  const texture = (image: ImageBitmap | undefined, colorSpace: THREE.ColorSpace): THREE.Texture => {
     const map = image ? new THREE.Texture(image) : new THREE.DataTexture(new Uint8Array([176, 176, 160, 255]), 1, 1);
     map.flipY = false;
     map.colorSpace = colorSpace;
@@ -76,6 +77,8 @@ export function createPlantTextures(): PlantTextures {
     map.generateMipmaps = !!image;
     map.anisotropy = 4;
     map.needsUpdate = true;
+    // The pixels live on the GPU after the first upload.
+    if (image) map.onUpdate = () => { image.close(); map.onUpdate = null!; };
     return map;
   };
   const flat = new Uint8Array(BARK_LAYERS * 2 * 4).fill(140);

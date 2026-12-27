@@ -23,7 +23,7 @@ export let campus: File;
 export let world: World;
 let heights: Float32Array;
 let cover: Uint8ClampedArray, coverW = 0, coverH = 0;
-export let coverImage: HTMLImageElement;
+export let coverImage: ImageBitmap;
 
 /** The Autodesk Technology Engagement Center opened in 2025, after the survey was flown, on what was a parking lot. Its plot: x0, z0, x1, z1. */
 export const ATEC = { name: 'Autodesk Technology Engagement Center', plot: [139, -284, 172.6, -166], ring: [146, -276, 146, -189, 167.5, -185, 167.5, -276], ground: 4.1 } as const;

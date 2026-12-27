@@ -50,6 +50,7 @@ export function loadGroundDetail(): Promise<void> {
       for (let i = 3, c = layer % 3; i < texels.length; i += 4, c += 4) texels[i] = balance[c];
       data.set(texels, layer * SIZE * SIZE * 4);
     }
+    surface.close(); chroma.close();
     const texture = new THREE.DataArrayTexture(data, SIZE, SIZE, DEPTH);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.minFilter = THREE.LinearMipmapLinearFilter;

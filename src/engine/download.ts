@@ -118,17 +118,8 @@ export async function fetchCampusJson<T>(url: string): Promise<T> {
   return JSON.parse(new TextDecoder().decode(await fetchCampus(url))) as T;
 }
 
-/** A picture, with the same patience. */
-export async function fetchImage(url: string): Promise<HTMLImageElement> {
-  const address = URL.createObjectURL(new Blob([await download(url)]));
-  try {
-    const image = new Image();
-    image.src = address;
-    await image.decode();
-    return image;
-  } finally {
-    URL.revokeObjectURL(address);
-  }
-}
+/** A picture, with the same patience. It is decoded once, off the main thread; an image element decodes again for every use. */
+export const fetchImage = async (url: string): Promise<ImageBitmap> =>
+  createImageBitmap(new Blob([await download(url)]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
 
 export const fetchBlob = async (url: string): Promise<Blob> => new Blob([await download(url)]);
