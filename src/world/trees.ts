@@ -34,7 +34,7 @@ export function buildTrees(): THREE.Group {
     const lean = h / shape.height, spread = palm ? Math.max(0.8 * lean, Math.min(1.5 * lean, Math.max(1.7, r) * look.spread / shape.crown)) * shape.crown : Math.min(r * look.spread, h * 0.75);
     stand(id).add(x, y - 0.05, z, random() * 6.28, spread / shape.crown, h / shape.height, colour);
     solids.post(x, z, Math.min(0.55, 0.12 + h * 0.016), y + (h > 3.5 ? h : h * 0.8));
-    if (kind === 'orange') for (let n = 0; n < 13; n++) {
+    if (kind === 'orange') for (let n = 0; n < 20; n++) {
       const a = random() * 6.28, up = 0.38 + random() * 0.45, out = spread * (0.62 + random() * 0.3) * Math.sin(Math.PI * Math.min(0.92, up + 0.08));
       fruit.push(x + Math.cos(a) * out, y + h * up, z + Math.sin(a) * out);
     }
@@ -59,7 +59,7 @@ export function buildTrees(): THREE.Group {
   }
   group.add(field);
 
-  const ball = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.065, 1), new THREE.MeshStandardMaterial({ color: 0xf08a1c, roughness: 0.55 }), fruit.length / 3), m = new THREE.Matrix4();
+  const ball = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.068, 0), new THREE.MeshStandardMaterial({ color: 0xf08a1c, roughness: 0.55 }), fruit.length / 3), m = new THREE.Matrix4();
   for (let i = 0; i < fruit.length; i += 3) ball.setMatrixAt(i / 3, m.makeTranslation(fruit[i], fruit[i + 1], fruit[i + 2]));
   ball.computeBoundingSphere();
   group.add(ball);

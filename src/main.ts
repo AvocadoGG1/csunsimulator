@@ -17,6 +17,7 @@ import { groundAt, loadCampus } from './world/campus';
 import { buildParkedCars, Traffic } from './world/cars';
 import { facadeUniforms } from './world/facade';
 import { createGround, createMountains } from './world/ground';
+import { updateGrounds } from './world/grounds';
 import { buildLandmarks, lampUniform } from './world/landmarks';
 import { buildLibrary } from './world/library';
 import { updateSculptures } from './world/sculptures';
@@ -82,7 +83,7 @@ async function begin(): Promise<void> {
     const real = Math.max(0, now - last) / 1000, dt = Math.min(0.05, real);
     last = now;
     if (!ui.open && playing) hour = (hour + dt / 120) % 24;
-    waterTime.value += dt; updateSculptures(waterTime.value);
+    waterTime.value += dt; updateSculptures(waterTime.value); updateGrounds(waterTime.value);
     if (playing) player.update(dt, input, follow.yaw, (at) => traffic.bump(at));
     else player.person.update(dt, player.position.x, player.position.y, player.position.z, player.yaw, groundAt);
     if (look) { camera.position.set(look[0], look[1], look[2]); camera.lookAt(look[3], look[4], look[5]); }

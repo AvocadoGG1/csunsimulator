@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { buildArchitecture } from './architecture';
 import { buildAtec } from './atec';
 import { campus, groundAt, indoors, lawnAt, onRoad } from './campus';
+import { buildGrounds } from './grounds';
 import { matte, Shape, Tiled } from './mesh';
 import { PLACES } from './places';
 import { buildSculptures, LETTERS } from './sculptures';
@@ -45,6 +46,15 @@ function lamps(tiled: Tiled, bulbs: THREE.Vector3[]): void {
   for (const [x, z] of spots) {
     const y = groundAt(x, z), s = tiled.at(x, z);
     s.paint(0x2b2d2e).post(x, y - 0.1, z, 0.055, 3.9, 8, 0.085).post(x, y, z, 0.13, 0.35, 8).post(x, y + 4.32, z, 0.05, 0.16, 8, 0.25);
+    // Iconic CSUN crimson street-lamp banners along core campus walks (Matador Walk, Cleary Walk, Sierra Quad, Lindley).
+    if (x > -240 && x < 420 && z > -360 && z < 420 && ((Math.round(x * 3 + z * 7) % 3) === 0)) {
+      const yaw = Math.abs(x) < 35 || Math.abs(z - 175) < 40 ? 0 : Math.PI / 2, c = Math.cos(yaw), q = Math.sin(yaw);
+      for (const side of [-1, 1]) {
+        const bx = x + side * 0.38 * c, bz = z - side * 0.38 * q;
+        s.paint(0x2b2d2e).box(bx, y + 3.42, bz, 0.62, 0.035, 0.035, yaw).box(bx, y + 2.28, bz, 0.62, 0.035, 0.035, yaw);
+        s.paint(0xb81826).box(bx, y + 2.31, bz, 0.52, 1.09, 0.025, yaw).paint(0xf2efe8).box(bx, y + 2.86, bz, 0.44, 0.14, 0.032, yaw);
+      }
+    }
     bulbs.push(new THREE.Vector3(x, y + 4.05, z));
     solids.post(x, z, 0.1, y + 4.3);
   }
@@ -76,7 +86,7 @@ function glow(bulbs: THREE.Vector3[]): THREE.Group {
 export function buildLandmarks(): THREE.Group {
   const group = new THREE.Group(), tiled = new Tiled(), bulbs: THREE.Vector3[] = [];
   group.name = 'landmarks';
-  group.add(buildSculptures(), buildArchitecture(), buildAtec());
+  group.add(buildSculptures(), buildArchitecture(), buildAtec(), buildGrounds());
   group.add(entrance(182, 416, 0.35), entrance(-218, 420, 0));
 
   // Planetarium dome.

@@ -24,6 +24,8 @@ const STYLES = {
   grille: [[1.16, 4.4, 0.93, 0.95], [0.02, 0.06, 0, 0], 0x1c2429, 6],
   band: [[1.75, 2.3, 0.96, 0.95], [0.025, 0.05, 0, 0], 0x2f5964, 6],
   lobby: [[2.4, 3.0, 0.97, 0.97], [0.015, 0.04, 1, 0], 0x4d7480],
+  grid: [[6.8, 4.2, 0.85, 0.78], [0.06, 0.72, 0, 0], 0x4b7d94, 6],
+  stagger: [[5.4, 3.6, 0.74, 0.36], [0.34, 0.16, 0, 0], 0x3b5862, 7],
 } as const;
 export type Style = keyof typeof STYLES;
 const NAMES = Object.keys(STYLES) as Style[];
@@ -64,6 +66,11 @@ export function createFacadeMaterial(): THREE.MeshStandardMaterial {
         float weather = fNoise(at * vec2(0.35, 0.16) + vWall.w * 17.0) * 0.6 + fNoise(at * 2.3 + vWall.w * 5.0) * 0.4;
         diffuseColor.rgb *= 0.90 + 0.17 * weather;
         if (trim > 4.5 && trim < 5.5) { float ribs = 0.5 + 0.5 * sin(at.x * 20.94); diffuseColor.rgb *= mix(0.80, 0.52 + 0.56 * smoothstep(0.2, 0.75, ribs), 1.0 - smoothstep(0.05, 0.16, wide.x)); }
+        if (trim > 6.5) {
+          float sy = abs(fract(at.y / 1.2) - 0.5) * 1.2, sx = abs(fract(at.x / 2.7) - 0.5) * 2.7;
+          float seam = max(1.0 - smoothstep(0.015, 0.03 + wide.y, sy), 1.0 - smoothstep(0.015, 0.03 + wide.x, sx));
+          diffuseColor.rgb *= 1.0 - 0.22 * seam * (1.0 - smoothstep(0.04, 0.18, max(wide.x, wide.y)));
+        }
         if (cut.w < 1.5 && at.y > 0.0 && vWall.x > bay.x * 0.6 && vWall.y > 2.2) {
           float floors = max(1.0, floor((vWall.y + 0.4) / bay.y)), bays = max(1.0, floor(vWall.x / bay.x + 0.5));
           vec2 size = vec2(vWall.x / bays, min(bay.y * 1.25, vWall.y / floors));
@@ -76,7 +83,8 @@ export function createFacadeMaterial(): THREE.MeshStandardMaterial {
           float near = 1.0 - smoothstep(0.25, 0.7, max(gap.x / size.x, gap.y / size.y));
           float open = span(q.x, a.x, b.x, gap.x) * span(q.y, a.y, b.y, gap.y) * step(at.y, topY);
           if (trim > 2.5 && trim < 3.5) open *= 1.0 - span(q.x, size.x * 0.44, size.x * 0.56, gap.x);
-          open = mix(bay.z * bay.w * step(at.y, topY), open, near);
+          if (trim > 6.5) open *= step(0.42, fHash(vec3(cell, vWall.w * 29.0 + 3.0)));
+          open = mix(bay.z * bay.w * step(at.y, topY) * (trim > 6.5 ? 0.55 : 1.0), open, near);
           if (open > 0.001) {
             // Look through the opening: the pane sits back from the wall by the recess.
             vec3 n = normalize(vFace), t = normalize(cross(vec3(0.0, 1.0, 0.0), n)), look = normalize(vPlace - cameraPosition);

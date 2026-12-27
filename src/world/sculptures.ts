@@ -168,9 +168,9 @@ function matador(): THREE.Group {
   s.paint(0xcdbfa4).drape([[x - 6.4, z - 5.6, x + 5.4, z - 5.6, x + 5.4, z + 5.6, x - 6.4, z + 5.6]], 0.05, 1.5).paint(0xc0b196).box(x, y - 0.6, z, 4.6, 0.6 + LIFT, 4.6);
   s.paint(0x8c6250); s.drape([[x - 1.1, z + 5.6, x + 1.1, z + 5.6, x + 1.1, z + 11, x - 1.1, z + 11]], 0.05, 1.2);
   const W = 1.6, T = 0.88, D = 1.05, E = 0.62, p = (a: number, up: number, c: number): P3 => up ? [x + a * T, y + LIFT + H, z + c * E] : [x + a * W, y + LIFT, z + c * D];
-  const black = new Shape().paint(0x15171a);
+  const black = new Shape().paint(0x282b30);
   black.quad(p(-1, 0, 1), p(1, 0, 1), p(1, 1, 1), p(-1, 1, 1)).quad(p(1, 0, -1), p(-1, 0, -1), p(-1, 1, -1), p(1, 1, -1)).quad(p(1, 0, 1), p(1, 0, -1), p(1, 1, -1), p(1, 1, 1)).quad(p(-1, 0, -1), p(-1, 0, 1), p(-1, 1, 1), p(-1, 1, -1)).quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1));
-  group.add(black.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.1 })));
+  group.add(black.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.18 })));
   s.paint(0x3c4043).put(new THREE.BoxGeometry(0.05, 0.95, 0.62), new THREE.Matrix4().makeRotationZ(Math.atan2(W - T, H)).setPosition(x + (W + T) / 2 + 0.01, y + LIFT + H / 2, z));
   // The cream slab behind, with the plaque, and the low wall.
   s.paint(0xd9cfb9).box(x + 1.5, y, z - 1.35, 0.9, 2.1, 0.35).paint(0x5b4330).box(x + 1.72, y + 1.1, z - 1.15, 0.3, 0.72, 0.05);
@@ -178,7 +178,7 @@ function matador(): THREE.Group {
   // Students leave red roses here for luck.
   for (let k = 0; k < 9; k++) { const X = x - 1.3 + hash(k, 4) * 2.6, Z = z + 1.2 + hash(k, 6) * 0.4, a = hash(k, 7) * 3; s.paint(0x3d5a2c).box(X, y + LIFT, Z, 0.42, 0.012, 0.012, a).paint(0xb01224).box(X + Math.cos(a) * 0.22, y + LIFT, Z - Math.sin(a) * 0.22, 0.075, 0.06, 0.075, a); }
   group.add(s.mesh(matte));
-  const bronze = new THREE.MeshStandardMaterial({ color: 0x5d4431, roughness: 0.4, metalness: 0.7, side: THREE.DoubleSide, emissive: 0x20140a, emissiveIntensity: 0.5 });
+  const bronze = new THREE.MeshStandardMaterial({ color: 0x7a5b42, roughness: 0.36, metalness: 0.68, side: THREE.DoubleSide, emissive: 0x2c1c0f, emissiveIntensity: 0.55 });
   const { geometry } = bakeFigure({ template: 'east_m3', bag: null, cap: null }, { cell: 0.016, head: 0.011, pose: (q) => { q.pose = 'cape'; } });
   const body = new THREE.Mesh(geometry, bronze);
   body.scale.setScalar(1.32); body.position.set(x + 0.36, y + LIFT + H, z); body.rotation.y = 1.2; body.castShadow = true;

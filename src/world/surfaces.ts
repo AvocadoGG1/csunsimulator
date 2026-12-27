@@ -18,7 +18,7 @@ function frameOf(ring: Ring): { x: number; z: number; long: number; wide: number
 }
 
 export function buildSurfaces(): THREE.Group {
-  const group = new THREE.Group(), paint = new Tiled(), solid = new Tiled(), water: Ring[][] = [], pools: Ring[][] = [];
+  const group = new THREE.Group(), paint = new Tiled(), solid = new Tiled(), water: Ring[][] = [], naturalWater: Ring[][] = [], pools: Ring[][] = [];
   group.name = 'surfaces';
 
   for (const r of campus.roads) {
@@ -56,7 +56,7 @@ export function buildSurfaces(): THREE.Group {
     const rect = (u: number, v: number, w = 0.1): void => { seg(-u, -v, u, -v, w); seg(-u, v, u, v, w); seg(-u, -v, -u, v, w); seg(u, -v, u, v, w); };
     const arc = (u: number, v: number, r: number, from = 0, to = Math.PI * 2, w = 0.1): void => { const n = Math.ceil(r * (to - from) / 1.2); for (let k = 0; k < n; k++) { const p = from + (to - from) * k / n, P = from + (to - from) * (k + 1) / n; seg(u + Math.cos(p) * r, v + Math.sin(p) * r, u + Math.cos(P) * r, v + Math.sin(P) * r, w); } };
     if (a.kind === 'pool') { pools.push(a.rings); continue; }
-    if (a.kind === 'water') { water.push(a.rings); continue; }
+    if (a.kind === 'water') { (a.name === 'Duck Pond' ? naturalWater : water).push(a.rings); continue; }
     if (a.kind === 'track' || a.sport === 'athletics' && f.long > 60) {
       s.paint(0x9c4433).drape(a.rings, LIFT);
       continue;
@@ -114,8 +114,8 @@ export function buildSurfaces(): THREE.Group {
       s.stripe(px, pz, ...b(-Math.PI / 4, l), 0.1, LIFT + 0.03); s.stripe(px, pz, ...b(Math.PI / 4, l), 0.1, LIFT + 0.03);
     }
   }
-  group.add(paint.build(decal, false), solid.build(matte), waterMesh(water, 0x2f4238, 0.12), waterMesh(pools, 0x2fa8bd, 0.06));
-  for (const rings of [...water, ...pools]) {
+  group.add(paint.build(decal, false), solid.build(matte), waterMesh(water, 0x2f4238, 0.12, 0xcfc6b4), waterMesh(naturalWater, 0x354d38, 0.08, 0xbfa57e, 0.65), waterMesh(pools, 0x2fa8bd, 0.06, 0xcfc6b4));
+  for (const rings of [...water, ...naturalWater, ...pools]) {
     const y = level(rings[0]);
     solids.add(rings, y - 1, y + 0.62);
   }
@@ -124,7 +124,7 @@ export function buildSurfaces(): THREE.Group {
 const level = (r: Ring): number => { let y = 1e9; for (let i = 0; i < r.length; i += 2) y = Math.min(y, groundAt(r[i], r[i + 1])); return y; };
 
 export const waterTime = { value: 0 };
-function waterMesh(bodies: Ring[][], colour: number, curb: number): THREE.Group {
+function waterMesh(bodies: Ring[][], colour: number, curb: number, rimColour = 0xcfc6b4, rimWide = 0.4): THREE.Group {
   const group = new THREE.Group(), rim = new Tiled(), sheet = new Tiled();
   for (const rings of bodies) {
     const r = rings[0], [x0, z0, x1, z1] = ringBounds(r), x = (x0 + x1) / 2, z = (z0 + z1) / 2;
@@ -134,7 +134,7 @@ function waterMesh(bodies: Ring[][], colour: number, curb: number): THREE.Group 
     sheet.at(x, z).paint(colour).slab(rings, top + 0.05);
     for (let i = 0; i < r.length; i += 2) {
       const j = (i + 2) % r.length, l = Math.hypot(r[j] - r[i], r[j + 1] - r[i + 1]);
-      if (l > 0.05) rim.at(x, z).paint(0xcfc6b4).box((r[i] + r[j]) / 2, top - 0.6, (r[i + 1] + r[j + 1]) / 2, l + 0.2, 0.62 + curb, 0.4, -Math.atan2(r[j + 1] - r[i + 1], r[j] - r[i]));
+      if (l > 0.05) rim.at(x, z).paint(rimColour).box((r[i] + r[j]) / 2, top - 0.6, (r[i + 1] + r[j + 1]) / 2, l + 0.2, 0.62 + curb, rimWide, -Math.atan2(r[j + 1] - r[i + 1], r[j] - r[i]));
     }
   }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, metalness: 0.15, envMap: loadVehicleTextures().envMap, envMapIntensity: 0.75, side: THREE.DoubleSide });

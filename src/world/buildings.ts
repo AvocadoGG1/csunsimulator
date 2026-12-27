@@ -19,27 +19,41 @@ interface Look {
 /** The looks of buildings we know, most of them after photographs. Everything else is dressed by its kind. */
 const LOOKS: [RegExp, Look][] = [
   [/Soraya/, { style: 'lobby', colour: 0xd9d6cd, upper: 'ribslots', upperColour: 0x4a525c, crown: [13, 'blank', 0xdedbd2], wall: (x) => x > 90 ? 'slots' : undefined }],
-  [/^Sierra Tower/, { style: 'pairs', colour: 0xe6ddca, ends: 13.5 }],
-  [/^Sierra (Hall|Center)/, { style: 'pairs', colour: 0xe0d6c1, ends: 6 }],
-  [/Jerome Richfield/, { style: 'pairs', colour: 0xe0d6c1, ends: 6 }],
-  [/Bayramian/, { style: 'lobby', colour: 0xdfd6c4, upper: 'arches', upperColour: 0xece6d8, ends: 28 }],
-  [/Chaparral/, { style: 'curtain', colour: 0xc9c4b8, upper: 'ribbon', upperColour: 0xb8b2a4 }],
+  [/^Sierra Tower/, { style: 'pairs', colour: 0xedece6, ends: 13.5 }],
+  [/^Sierra Hall/, { style: 'ribbon', colour: 0xeae7df, base: [3.2, 'ribbon', 0xb6765b], ends: 14 }],
+  [/^Sierra Center/, { style: 'shop', colour: 0xe6e3dc, upper: 'ribbon', upperColour: 0xeae6de }],
+  [/Jerome Richfield/, { style: 'ribbon', colour: 0xe2dfd8, base: [3.2, 'ribbon', 0x9c7b60], ends: 10 }],
+  [/Bayramian/, { style: 'lobby', colour: 0xb26d52, upper: 'arches', upperColour: 0xece8de, ends: 28 }],
+  [/Chaparral/, { style: 'lobby', colour: 0xe3e1d9, upper: 'stagger', upperColour: 0xe7e5dd, wall: (_x, _z, nx, nz) => nx < -0.5 && nz > 0.2 ? 'curtain' : undefined }],
   [/Manzanita/, { style: 'punched', colour: 0xd3bf97, upper: 'lobby', upperColour: 0xd8cbaa, ends: 24 }],
-  [/(Citrus|Eucalyptus|Magnolia|Live Oak) Hall/, { style: 'ribbon', colour: 0xd6c9ae }],
+  [/(Citrus|Magnolia) Hall/, { style: 'grid', colour: 0xedeae2 }],
+  [/(Eucalyptus|Live Oak) Hall/, { style: 'ribbon', colour: 0xebe8e0, ends: 12 }],
   [/Jacaranda/, { style: 'posts', colour: 0xe9e5da, base: [3.6, 'curtain', 0x8d8478] }],
-  [/Bookstein/, { style: 'ribbon', colour: 0xb9694a, crown: [22, 'blank', 0x7fa596] }],
-  [/Education Building/, { style: 'pairs', colour: 0xdcd0b8, upper: 'punched', upperColour: 0xe3d8c2 }],
-  [/Education/, { style: 'punched', colour: 0xb9694a }],
-  [/Sequoia|Santa Susana|Nordhoff Hall|Cypress/, { style: 'fins', colour: 0xd2c4a8 }],
-  [/Valera|Goodman/, { style: 'curtain', colour: 0xcac0ad, upper: 'ribbon' }],
+  [/Bookstein/, { style: 'punched', colour: 0xe5dfd1, base: [4.2, 'tall', 0xb8755b], ends: 24 }],
+  [/Education Building/, { style: 'punched', colour: 0xc49f92, upper: 'punched', upperColour: 0xcbaba0 }],
+  [/Education/, { style: 'punched', colour: 0xc2998a }],
+  [/Sequoia/, { style: 'tall', colour: 0xe5e6e8, ends: 12 }],
+  [/Santa Susana/, { style: 'punched', colour: 0xb05b46, ends: 10 }],
+  [/Nordhoff Hall/, { style: 'blank', colour: 0xd4a47a, upper: 'blank', upperColour: 0xe2928c }],
+  [/Cypress/, { style: 'ribbon', colour: 0xbd8f6d, ends: 12 }],
+  [/Monterey Hall/, { style: 'punched', colour: 0xad5b4c }],
+  [/Art and Design|Art Gallery/, { style: 'blank', colour: 0xe4c158, base: [3.4, 'shop', 0xdfd9cc] }],
+  [/Klotz/, { style: 'ribbon', colour: 0xd8a885, base: [4.0, 'blank', 0xd8a885] }],
+  [/Arbor Grill/, { style: 'shop', colour: 0xe2dfd7 }],
+  [/Valera Hall/, { style: 'punched', colour: 0xe2ddd6, upper: 'punched', upperColour: 0xe5e0d9 }],
+  [/Goodman/, { style: 'curtain', colour: 0xcac0ad, upper: 'ribbon' }],
   [/Student Recreation/, { style: 'ribs', colour: 0x6d747b, upperColour: 0x8d949a, base: [3.4, 'lobby', 0x3a3f44] }],
   [/^Sol Center/, { style: 'blank', colour: 0xe5e4df, base: [3.6, 'lobby', 0x7c8286], upper: 'lobby', upperColour: 0xd8dad8 }],
-  [/^University Student Union/, { style: 'shop', colour: 0xa39d92, upper: 'ribs', upperColour: 0x7f878d }],
-  [/Student Union|Grand Salon|Plaza del Sol|NEST|Addition/, { style: 'shop', colour: 0xd0b48c }],
-  [/Redwood|Matador Hall/, { style: 'tall', colour: 0xd0c6b4 }],
+  [/^University Student Union/, { style: 'shop', colour: 0xb9b0a1, upper: 'ribs', upperColour: 0x868e94 }],
+  [/Plaza del Sol/, { style: 'shop', colour: 0xd9cbb8, upper: 'blank', upperColour: 0xe2d5c1 }],
+  [/Student Union|Grand Salon|NEST|Addition/, { style: 'shop', colour: 0xd0b896 }],
+  [/Redwood/, { style: 'blank', colour: 0xb57a60, upper: 'blank', upperColour: 0xf0efe9 }],
+  [/Matador Hall/, { style: 'tall', colour: 0xd0c6b4 }],
+  [/(Shore Pine|Bougainvillea|Toyon|Pinon|Mariposa) Hall/, { style: 'punched', colour: 0xa69f92, base: [3.6, 'curtain', 0x7e4226], upper: 'punched', upperColour: 0xc8553b }],
+  [/(Bayberry|Valley Oak|Ironwood|Sycamore|Lupin|Heather|Rose Crown|Saguara|Southernwood|Burdock|Carrageen|Chanterelle|Woodruff|Torrey Pine|Pacific Willow|Hawthorne) Hall/, { style: 'flats', colour: 0xa9a295, base: [3.4, 'shop', 0x8a4d2f], upper: 'flats', upperColour: 0xd8cfc0 }],
   [/Extended/, { style: 'curtain', colour: 0xcfcac0, upper: 'louvres', upperColour: 0xb9c6d0 }],
-  [/Campus Store/, { style: 'shop', colour: 0xe9e6dd, wall: (_x, z, _nx, nz) => nz > 0.7 && z > 260 ? 'blank' : undefined }],
-  [/Observatory|Planetarium|Auditorium|Central Plant|Substation|Cooling/, { style: 'blank', colour: 0xd2ccbe }],
+  [/Campus Store/, { style: 'curtain', colour: 0xe9e6dd, wall: (x, z, _nx, nz) => (nz > 0.7 && z > 260) ? 'blank' : (x < 98 && z > 240) ? 'blank' : undefined }],
+  [/Observatory|Planetarium|Auditorium|Central Plant|Substation|Cooling/, { style: 'blank', colour: 0xe3dfd6 }],
   [/Autodesk|Technology/, { style: 'curtain', colour: 0xd5d4cf }],
 ];
 const STUCCO = [0xd9ccb4, 0xe2dbcc, 0xcdbb9f, 0xc9c0b2, 0xd8c4a8, 0xbfb29d, 0xe6e0d3, 0xc7ac8c];
@@ -96,7 +110,10 @@ export function buildBuildings(): THREE.Group {
   if (b3) for (const t of b3.tiers) t.rings = t.rings.map((r) => r.filter((_, i) => { const k = i - i % 2; return !(r[k] > -241 && r[k + 1] < 84.4); }));
   for (const b of campus.buildings) {
     const base = b.tiers[0].rings[0], [x0, z0, x1, z1] = ringBounds(base), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    if (b.name === 'University Library' || b.name === ATEC.name || (b.kind === 'canopy' && Math.hypot(cx, cz + 64) < 12)) continue;
+    if (b.name === 'University Library' || b.name === ATEC.name || b.name === 'Solar Observatory' || b.name === 'Stellar Observatory' || b.use === 'greenhouse' || (b.kind === 'canopy' && Math.hypot(cx, cz + 64) < 12)) continue;
+    // Skip the three surveyed Science Complex skybridges and the Nordhoff-Cypress skybridge; they are built open below in architecture.ts.
+    if (!b.name && x0 > 91.5 && x1 < 99.5 && ((z0 > 28 && z1 < 45) || (z0 > 52 && z1 < 84) || (z0 > 103 && z1 < 126))) continue;
+    if (!b.name && x0 > -100 && x1 < -68 && z0 > 310 && z1 < 324) continue;
     const seed = hash(cx, cz), size = Math.abs(ringArea(base)), key = Math.floor(cx / TILE) + ',' + Math.floor(cz / TILE);
     let tile = tiles.get(key);
     if (!tile) tiles.set(key, tile = { walls: new Walls(), roofs: new Shape() });
