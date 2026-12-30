@@ -117,21 +117,27 @@ export function buildSurfaces(): THREE.Group {
   group.add(paint.build(decal, false), solid.build(matte), waterMesh(water, 0x2f4238, 0.12, 0xcfc6b4), waterMesh(naturalWater, 0x354d38, 0.08, 0xbfa57e, 0.65), waterMesh(pools, 0x2fa8bd, 0.06, 0xcfc6b4));
   for (const rings of [...water, ...naturalWater, ...pools]) {
     const y = level(rings[0]);
-    solids.add(rings, y - 1, y + 0.62);
+    solids.add(rings, y - 1, Math.max(y + 0.62, sheetAt(rings)));
   }
   return group;
 }
 const level = (r: Ring): number => { let y = 1e9; for (let i = 0; i < r.length; i += 2) y = Math.min(y, groundAt(r[i], r[i + 1])); return y; };
 
+/** Height of the water: over the highest ground of its bed and rim. */
+function sheetAt(rings: Ring[]): number {
+  const r = rings[0], [x0, z0, x1, z1] = ringBounds(r);
+  let top = -1e9;
+  for (let i = 0; i < r.length; i += 2) top = Math.max(top, groundAt(r[i], r[i + 1]));
+  for (let u = x0; u <= x1; u += 4) for (let v = z0; v <= z1; v += 4) if (inRings(u, v, rings)) top = Math.max(top, groundAt(u, v));
+  return top + 0.05;
+}
+
 export const waterTime = { value: 0 };
 function waterMesh(bodies: Ring[][], colour: number, curb: number, rimColour = 0xcfc6b4, rimWide = 0.4): THREE.Group {
   const group = new THREE.Group(), rim = new Tiled(), sheet = new Tiled();
   for (const rings of bodies) {
-    const r = rings[0], [x0, z0, x1, z1] = ringBounds(r), x = (x0 + x1) / 2, z = (z0 + z1) / 2;
-    let top = -1e9;
-    for (let i = 0; i < r.length; i += 2) top = Math.max(top, groundAt(r[i], r[i + 1]));
-    for (let u = x0; u <= x1; u += 4) for (let v = z0; v <= z1; v += 4) if (inRings(u, v, rings)) top = Math.max(top, groundAt(u, v));
-    sheet.at(x, z).paint(colour).slab(rings, top + 0.05);
+    const r = rings[0], [x0, z0, x1, z1] = ringBounds(r), x = (x0 + x1) / 2, z = (z0 + z1) / 2, surface = sheetAt(rings), top = surface - 0.05;
+    sheet.at(x, z).paint(colour).slab(rings, surface);
     for (let i = 0; i < r.length; i += 2) {
       const j = (i + 2) % r.length, l = Math.hypot(r[j] - r[i], r[j + 1] - r[i + 1]);
       if (l > 0.05) rim.at(x, z).paint(rimColour).box((r[i] + r[j]) / 2, top - 0.6, (r[i + 1] + r[j + 1]) / 2, l + 0.2, 0.62 + curb, rimWide, -Math.atan2(r[j + 1] - r[i + 1], r[j] - r[i]));

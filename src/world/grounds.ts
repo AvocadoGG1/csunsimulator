@@ -11,7 +11,14 @@ const bothSides = new THREE.MeshStandardMaterial({ vertexColors: true, roughness
 const satin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.35, side: THREE.DoubleSide });
 
 interface Duck { group: THREE.Group; cx: number; cz: number; rx: number; rz: number; speed: number; phase: number; y: number }
-const ducks: Duck[] = [];
+export const ducks: Duck[] = [];
+/** Boulders along the shore of the pond and in its water: x, z, three half sizes and turn. */
+export const ROCKS: [number, number, number, number, number, number][] = [
+  [303.5, 314.8, 0.95, 0.58, 0.72, 0.4], [309.2, 311.5, 0.7, 0.4, 0.55, 1.2], [297.8, 317.4, 0.65, 0.35, 0.5, 2.1],
+  [293.5, 323.5, 0.85, 0.5, 0.65, 0.8], [315.4, 306.5, 0.78, 0.45, 0.6, 1.7], [317.5, 318.6, 0.9, 0.52, 0.7, 0.3],
+  [306.8, 325.0, 0.8, 0.46, 0.62, 2.5], [297.0, 326.8, 0.7, 0.42, 0.58, 1.1], [290.5, 328.8, 0.82, 0.48, 0.64, 0.6],
+  [301.2, 310.8, 0.62, 0.36, 0.48, 1.9], [312.5, 304.2, 0.75, 0.42, 0.6, 0.2], [315.6, 323.8, 0.68, 0.38, 0.52, 2.8],
+];
 
 /** A deformed boulder or pond rock. */
 function boulder(s: Shape, x: number, y: number, z: number, rx: number, ry: number, rz: number, yaw: number, seed: number): void {
@@ -100,20 +107,13 @@ function buildDuckPond(): THREE.Group {
     solids.post(ux, uz, 0.9, y + 1.4);
   }
 
-  // Natural boulders along the shoreline and emerging from the water.
-  const rocks: [number, number, number, number, number, number][] = [
-    [303.5, 314.8, 0.95, 0.58, 0.72, 0.4], [309.2, 311.5, 0.7, 0.4, 0.55, 1.2], [297.8, 317.4, 0.65, 0.35, 0.5, 2.1],
-    [293.5, 323.5, 0.85, 0.5, 0.65, 0.8], [315.4, 306.5, 0.78, 0.45, 0.6, 1.7], [317.5, 318.6, 0.9, 0.52, 0.7, 0.3],
-    [306.8, 325.0, 0.8, 0.46, 0.62, 2.5], [297.0, 326.8, 0.7, 0.42, 0.58, 1.1], [290.5, 328.8, 0.82, 0.48, 0.64, 0.6],
-    [301.2, 310.8, 0.62, 0.36, 0.48, 1.9], [312.5, 304.2, 0.75, 0.42, 0.6, 0.2], [315.6, 323.8, 0.68, 0.38, 0.52, 2.8],
-  ];
-  rocks.forEach(([x, z, rx, ry, rz, yaw], i) => {
+  ROCKS.forEach(([x, z, rx, ry, rz, yaw], i) => {
     s.paint([0x9a958d, 0x87837b, 0xa8a399, 0x76726b][i % 4]);
     boulder(s, x, waterY + ry * 0.08, z, rx, ry, rz, yaw, i * 11 + 3);
   });
 
   // Basking turtles perched on shoreline boulders.
-  for (const [tx, tz, yaw] of [[303.5, 314.8, 0.8], [309.2, 311.5, -0.5], [297.8, 317.4, 1.6], [300.4, 309.2, 2.2]] as const) {
+  for (const [tx, tz, yaw] of [[303.5, 314.8, 0.8], [309.2, 311.5, -0.5], [297.8, 317.4, 1.6], [301.2, 310.8, 2.2]] as const) {
     const ty = waterY + 0.38;
     s.paint(0x3a4a2b).put(new THREE.SphereGeometry(0.16, 10, 8), new THREE.Matrix4().makeScale(1.15, 0.55, 0.9).premultiply(new THREE.Matrix4().makeRotationY(yaw)).premultiply(new THREE.Matrix4().makeTranslation(tx, ty, tz)));
     s.paint(0x4b5c36).box(tx + Math.cos(yaw) * 0.2, ty - 0.02, tz - Math.sin(yaw) * 0.2, 0.1, 0.07, 0.07, yaw);
@@ -129,14 +129,14 @@ function buildDuckPond(): THREE.Group {
   const reedShades = [0x4c7a26, 0x5d8d2f, 0x3b661f, 0x6c9c38, 0x457022];
   reeds.forEach(([x, z, h, r], i) => clump(leaf, x, waterY - 0.08, z, 46, h * 1.12, r * 1.35, reedShades, i * 17));
 
-  // Swimming white & mallard ducks gliding across the pond.
+  // Swimming white & mallard ducks gliding across the pond, clear of its banks and boulders (tools/check.mjs).
   const duckSpecs: [number, number, number, number, number, number, boolean][] = [
-    [306.5, 315.5, 3.2, 2.1, 0.24, 0.0, true],
+    [305.25, 315, 3.2, 2.1, 0.24, 0.0, true],
     [302.5, 318.2, 2.6, 1.8, -0.20, 1.4, true],
-    [312.0, 312.8, 2.8, 2.2, 0.18, 2.7, true],
+    [312.5, 313.3, 2.8, 2.2, 0.18, 2.7, true],
     [311.5, 318.5, 2.4, 1.9, -0.22, 4.1, false],
-    [299.5, 322.5, 2.1, 1.5, 0.26, 5.2, false],
-    [308.5, 308.5, 2.5, 1.6, -0.19, 0.9, true],
+    [299.75, 322.5, 2.1, 1.5, 0.26, 5.2, false],
+    [308.5, 311.25, 2.5, 1.6, -0.19, 0.9, true],
   ];
   for (const [cx, cz, rx, rz, speed, phase, isWhite] of duckSpecs) {
     const dg = new THREE.Group(), ds = new Shape();
@@ -165,8 +165,8 @@ function buildDuckPond(): THREE.Group {
       for (let k = 0; k < n; k++) {
         const ax = x0 + (x1 - x0) * k / n, bx = x0 + (x1 - x0) * (k + 1) / n, mx = (ax + bx) / 2, y = groundAt(mx, z);
         s.paint(0xc4b9a7).box(mx, y - 0.3, z, bx - ax - 0.02, 0.72, 0.28).paint(0xd6cdbe).box(mx, y + 0.41, z, bx - ax, 0.06, 0.34);
+        solids.box(ax, z - 0.16, bx, z + 0.16, y - 0.5, y + 0.47);
       }
-      solids.box(x0, z - 0.16, x1, z + 0.16, groundAt((x0 + x1) / 2, z) - 0.5, groundAt((x0 + x1) / 2, z) + 0.48);
     }
   }
 
@@ -260,7 +260,7 @@ function buildBotanicGarden(): THREE.Group {
     solids.box(x0, z0, x1, z1, y0 - 1, y0 + wallH);
   };
 
-  // The surveyed CSUN greenhouse complex (3 gable bays matching campus.json footprints).
+  // The surveyed CSUN greenhouse complex (5 gable bays matching campus.json footprints).
   glasshouse(253.9, 78.1, 271.5, 85.7, groundAt(262, 82), true, false);
   glasshouse(253.9, 85.8, 271.5, 93.4, groundAt(262, 89), true, true);
   glasshouse(276.5, 77.7, 282.8, 96.5, groundAt(279, 87), false, false);
