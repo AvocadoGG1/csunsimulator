@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ATLAS_CELLS, BARK_METERS, BARKS, cellUv, mulberry32, type AtlasCell, type BarkKind } from './atlas';
+import { BARK_METERS, BARKS, cellUv, mulberry32, type AtlasCell, type BarkKind } from './atlas';
 
 /**
  * Tree and shrub shapes in metres at a nominal size. Instances scale them to the surveyed height and
@@ -326,27 +326,6 @@ function datePalm(): PlantArchetype {
   return { height, crown, trunkRadius, near: make(false), far: make(true) };
 }
 
-/** Sparse flower clusters laid over a spreading broadleaf crown (coral tree, jacaranda, wattle). */
-function blossom(): PlantArchetype {
-  const rng = mulberry32(1938);
-  const builder = new PlantBuilder();
-  const centre = vec(0, 6.2, 0);
-  for (let i = 0; i < 26; i++) {
-    const lift = 0.95 - 1.25 * (i / 25);
-    const ring = Math.sqrt(Math.max(0, 1 - lift * lift));
-    const angle = i * 2.4;
-    const at = centre.clone().add(vec(Math.cos(angle) * ring * 3.6, lift * 3.5, Math.sin(angle) * ring * 3.6));
-    const yaw = rng() * Math.PI;
-    const tilt = rng() * 1.2;
-    const half = 0.5 + 0.3 * rng();
-    builder.card(at, vec(Math.cos(yaw), 0, Math.sin(yaw)).multiplyScalar(half),
-      vec(-Math.sin(yaw) * Math.sin(tilt), Math.cos(tilt), Math.cos(yaw) * Math.sin(tilt)).multiplyScalar(half), 'blossom',
-      (p) => p.clone().sub(centre).normalize().addScaledVector(UP, 0.4).normalize(), new THREE.Color(1, 1, 1));
-  }
-  const geometry = builder.build();
-  return { height: 10, crown: 4, trunkRadius: 0, near: geometry, far: geometry };
-}
-
 interface Mound { cell: AtlasCell; seed: number; radius: number; height: number; half: number; near: number; far: number; bouquet?: boolean; flowers?: { count: number; color: number; half: number } }
 
 /** Shrub: leaf cards set over a dome and leaning outwards, shaded dark towards the ground. */
@@ -410,38 +389,8 @@ function clump(cell: AtlasCell, cards: number, half: number, lift: number): Plan
   return { height: half * 2 * lift, crown: half, trunkRadius: 0, near: geometry, far: geometry };
 }
 
-/** Clipped hedge: 0.9 m of a run, drawn along local x. */
-function hedge(): PlantArchetype {
-  const make = (rows: number): THREE.BufferGeometry => {
-    const rng = mulberry32(1955), builder = new PlantBuilder(), [w, h, d] = [0.5, 0.95, 0.34];
-    const shade = (y: number) => new THREE.Color().setScalar(0.6 + 0.4 * y / h);
-    for (const side of [-1, 1]) for (let i = 0; i < rows; i++) for (let j = 0; j < rows; j++) {
-      const y = h * (j + 0.5) / rows, half = Math.max(w * 2, h) / rows * 0.78;
-      builder.card(vec(w * (2 * (i + 0.5) / rows - 1), y, side * d), vec(half, 0, side * 0.05 * (rng() - 0.5)), vec(0, half, -side * 0.12 * half), 'dense',
-        () => vec(0, 0.45, side).normalize(), shade(y));
-    }
-    for (const x of [-1, 1]) builder.card(vec(x * w, h * 0.5, 0), vec(0, 0, 0.5), vec(0, 0.55, 0), 'dense', () => vec(x, 0.4, 0).normalize(), shade(h * 0.5));
-    for (let i = 0; i < rows; i++) builder.card(vec(w * (2 * (i + 0.5) / rows - 1), h, 0), vec(w * 1.5 / rows, 0.03 * (rng() - 0.5), 0), vec(0, 0.02, -d * 1.25), 'dense', () => UP, shade(h));
-    return builder.build();
-  };
-  return { height: 0.95, crown: 0.5, trunkRadius: 0, near: make(2), far: make(1) };
-}
-
-/** Spreading mat: overlapping leaf cards that lie almost flat. */
-function mat(cell: AtlasCell, height: number, tint: number): PlantArchetype {
-  const rng = mulberry32(31 + ATLAS_CELLS.indexOf(cell)), builder = new PlantBuilder(), white = new THREE.Color(1, 1, 1);
-  builder.card(vec(0, height, 0), vec(0.62, 0, 0), vec(0, 0, -0.62), cell, () => UP, white, tint);
-  for (let i = 0; i < 5; i++) {
-    const a = i / 5 * Math.PI * 2 + rng() * 0.4, c = Math.cos(a), s = Math.sin(a);
-    builder.card(vec(c * 0.46, height * 0.5, s * 0.46), vec(-s * 0.5, 0, c * 0.5), vec(-c * 0.42, height * 0.75, -s * 0.42), cell,
-      () => vec(c * 0.35, 1, s * 0.35).normalize(), white.clone().multiplyScalar(0.86), tint);
-  }
-  const geometry = builder.build();
-  return { height, crown: 0.95, trunkRadius: 0, near: geometry, far: geometry };
-}
-
-/** Rosette of solid blades. An aloe is smaller and greener, with torch-shaped flower spikes. */
-function agave(aloe = false): PlantArchetype {
+/** Rosette of solid blades. */
+function agave(): PlantArchetype {
   const builder = new PlantBuilder();
   for (let i = 0; i < 15; i++) {
     const t = i / 14;
@@ -450,14 +399,6 @@ function agave(aloe = false): PlantArchetype {
     const length = 0.62 - 0.14 * t;
     const tip = vec(Math.cos(angle) * Math.cos(pitch) * length, 0.06 + Math.sin(pitch) * length, Math.sin(angle) * Math.cos(pitch) * length);
     builder.spike(vec(Math.cos(angle) * 0.06, 0.03, Math.sin(angle) * 0.06), tip, 0.06, new THREE.Color().setScalar(0.78 + 0.22 * t));
-  }
-  if (aloe) {
-    for (const [x, z, h] of [[0.05, 0.03, 0.95], [-0.08, 0.05, 0.8], [0.02, -0.09, 0.72]]) {
-      for (const [c, s] of [[1, 0], [0, 1]]) {
-        builder.card(vec(x, h - 0.16, z), vec(0.055 * c, 0, 0.055 * s), vec(0, 0.17, 0), 'blossom', () => UP, new THREE.Color(0xe2582c), 0);
-        builder.card(vec(x * 0.6, h * 0.42, z * 0.6), vec(0.012 * c, 0, 0.012 * s), vec(x * 0.4, h * 0.42, z * 0.4), 'flesh', () => UP, new THREE.Color(0xb08a64), 0);
-      }
-    }
   }
   const geometry = builder.build();
   return { height: 0.65, crown: 0.62, trunkRadius: 0, near: geometry, far: geometry };
@@ -474,22 +415,14 @@ export function createArchetypes() {
     broadUpright: broadleaf(1971, 1),
     fanPalm: fanPalm(),
     datePalm: datePalm(),
-    blossom: blossom(),
     shrub: mound({ cell: 'leaf', seed: 81, radius: 0.72, height: 0.95, half: 0.36, near: 18, far: 6 }),
     evergreen: mound({ cell: 'dense', seed: 82, radius: 1.2, height: 1.75, half: 0.46, near: 34, far: 9 }),
     sage: mound({ cell: 'sage', seed: 83, radius: 0.78, height: 0.9, half: 0.42, near: 15, far: 6, bouquet: true }),
-    buckwheat: mound({ cell: 'sage', seed: 84, radius: 0.62, height: 0.6, half: 0.33, near: 12, far: 5, bouquet: true, flowers: { count: 9, color: 0xb98362, half: 0.13 } }),
     bloom: mound({ cell: 'leaf', seed: 85, radius: 0.74, height: 0.92, half: 0.36, near: 16, far: 6, flowers: { count: 14, color: 0xc93f86, half: 0.14 } }),
     // White rhaphiolepis and rockrose.
     paleBloom: mound({ cell: 'leaf', seed: 86, radius: 0.74, height: 0.92, half: 0.36, near: 16, far: 6, flowers: { count: 14, color: 0xf6efe4, half: 0.12 } }),
-    hedge: hedge(),
     strap: clump('strap', 5, 0.52, 0.9),
-    grass: clump('plume', 5, 0.52, 0.92),
-    meadow: clump('plume', 4, 0.46, 0.6),
     agave: agave(),
-    aloe: agave(true),
-    iceplant: mat('succulent', 0.17, 1),
-    mat: mat('cover', 0.26, 1),
   };
 }
 export type ArchetypeId = keyof ReturnType<typeof createArchetypes>;

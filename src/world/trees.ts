@@ -55,7 +55,7 @@ export function buildTrees(): THREE.Group {
   }
   for (const [id, s] of stands) {
     const small = shapes[id].height < 3;
-    field.addLayer(shapes[id], s, { source: id, maxDistance: small ? 190 : Infinity, shadowDistance: small ? 60 : 260, tileMeters: small ? 128 : 200 });
+    field.addLayer(shapes[id], s, { maxDistance: small ? 190 : Infinity, shadowDistance: small ? 60 : 260, tileMeters: small ? 128 : 200 });
   }
   group.add(field);
 

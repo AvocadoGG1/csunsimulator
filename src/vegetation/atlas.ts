@@ -1,9 +1,7 @@
 import * as THREE from 'three';
-import { graphics } from '../engine/device';
 import { fetchImage } from '../engine/download';
-import { phoneTexture } from '../engine/phoneTextures';
 
-/** Sprays of the leaf atlas in the order of scripts/build_plant_textures.py. */
+/** Sprays of the leaf atlas in the order they lie in the picture. */
 export const ATLAS_CELLS = ['gum', 'leaf', 'needle', 'fan', 'flesh', 'strap', 'blossom', 'sage', 'dense', 'plume', 'succulent', 'cover'] as const;
 export type AtlasCell = typeof ATLAS_CELLS[number];
 /** Layers of the bark array and the width of trunk that each scan covers, in metres. */
@@ -44,7 +42,7 @@ let barkData: Uint8Array<ArrayBuffer> | undefined;
 
 /** Loads the scans before the world is built. */
 export function preloadPlantTextures(): Promise<unknown> {
-  if (typeof document === 'undefined' || graphics.packed) return Promise.resolve();
+  if (typeof document === 'undefined') return Promise.resolve();
   images ??= Promise.all(['leaves', 'leaves_surface', 'bark', 'bark_surface'].map(loadImage)).then((loaded) => {
     // Bark colour fills the first four layers, relief and gloss the next four.
     const canvas = document.createElement('canvas');
@@ -67,8 +65,6 @@ export function preloadPlantTextures(): Promise<unknown> {
 }
 
 export function createPlantTextures(): PlantTextures {
-  const [leaves, relief, trunks] = [phoneTexture('leaves'), phoneTexture('leaves_surface'), phoneTexture('bark')];
-  if (leaves && relief && trunks) return { leaves, relief, bark: { value: trunks } };
   const texture = (image: ImageBitmap | undefined, colorSpace: THREE.ColorSpace): THREE.Texture => {
     const map = image ? new THREE.Texture(image) : new THREE.DataTexture(new Uint8Array([176, 176, 160, 255]), 1, 1);
     map.flipY = false;

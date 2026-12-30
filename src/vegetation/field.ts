@@ -11,19 +11,6 @@ const REFRESH_METERS = 10;
 /** More close plants of one kind than this never fit round the camera. */
 const NEAR_CAPACITY = 8000;
 
-export interface PlantInstance {
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  /** Horizontal and vertical scale of the archetype. */
-  scaleXZ: number;
-  scaleY: number;
-  leanX?: number;
-  leanZ?: number;
-  color: THREE.Color;
-}
-
 /** Numbers kept for each plant: x, y, z, yaw, two scales, two leans and the colour. */
 const STRIDE = 11;
 
@@ -44,14 +31,6 @@ export class PlantStand {
     data[o++] = x; data[o++] = y; data[o++] = z; data[o++] = yaw; data[o++] = scaleXZ; data[o++] = scaleY;
     data[o++] = leanX; data[o++] = leanZ; data[o++] = r; data[o++] = g; data[o] = b;
   }
-
-  push(...plants: readonly PlantInstance[]): void {
-    for (const p of plants) this.add(p.x, p.y, p.z, p.yaw, p.scaleXZ, p.scaleY, p.color, p.leanX, p.leanZ);
-  }
-
-  forEach(visit: (x: number, z: number, scaleXZ: number) => void): void {
-    for (let i = 0, o = 0; i < this.count; i++, o += STRIDE) visit(this.data[o], this.data[o + 2], this.data[o + 4]);
-  }
 }
 
 interface PlantLayer {
@@ -64,10 +43,6 @@ interface PlantLayer {
 }
 
 export interface LayerOptions {
-  source: string;
-  castShadow?: boolean;
-  /** False draws the far material at every distance. */
-  detailed?: boolean;
   /** Tiles farther than this from the camera are skipped (small ground plants). */
   maxDistance?: number;
   tileMeters?: number;
@@ -90,7 +65,7 @@ export class VegetationField extends THREE.LOD {
   private readonly farMaterial: THREE.Material;
   private readonly shadowMaterial: THREE.MeshDepthMaterial;
 
-  constructor(private readonly textures: PlantTextures, private readonly nearRadius = 90, name = 'campus_vegetation') {
+  constructor(textures: PlantTextures, private readonly nearRadius = 90, name = 'campus_vegetation') {
     super();
     this.name = name;
     this.nearMaterial = createPlantMaterial(textures, this.lodSphere, true);
@@ -99,12 +74,8 @@ export class VegetationField extends THREE.LOD {
   }
 
   /** Takes over the plants of the stand, which is empty afterwards. */
-  addLayer(archetype: PlantArchetype, plants: readonly PlantInstance[] | PlantStand, options: LayerOptions): void {
-    let stand: PlantStand;
-    if (plants instanceof PlantStand) stand = plants;
-    else { stand = new PlantStand(); stand.push(...plants); }
+  addLayer(archetype: PlantArchetype, stand: PlantStand, options: LayerOptions): void {
     if (stand.count === 0) return;
-    const detailed = options.detailed ?? true;
     const tileMeters = options.tileMeters ?? TILE_METERS;
     const sizes = new Map<number, number>(), tileOf = new Float64Array(stand.count);
     for (let i = 0, o = 0; i < stand.count; i++, o += STRIDE) {
@@ -113,12 +84,11 @@ export class VegetationField extends THREE.LOD {
     }
 
     const data = new Float32Array(stand.count * STRIDE);
-    const layer: PlantLayer = { data, tiles: [], maxDistance: options.maxDistance ?? Infinity, shadowDistance: options.castShadow === false ? -1 : options.shadowDistance ?? Infinity };
+    const layer: PlantLayer = { data, tiles: [], maxDistance: options.maxDistance ?? Infinity, shadowDistance: options.shadowDistance ?? Infinity };
     const createMesh = (geometry: THREE.BufferGeometry, material: THREE.Material): THREE.InstancedMesh => {
       const mesh = new THREE.InstancedMesh(geometry, material, 0);
       mesh.receiveShadow = true;
       mesh.customDepthMaterial = this.shadowMaterial;
-      mesh.userData.source = options.source;
       this.add(mesh);
       return mesh;
     };
@@ -129,7 +99,7 @@ export class VegetationField extends THREE.LOD {
       mesh.count = count;
       mesh.instanceMatrix = attributeOnDemand(data, from, count, 16);
       mesh.instanceColor = attributeOnDemand(data, from, count, 3);
-      mesh.castShadow = options.castShadow ?? true;
+      mesh.castShadow = true;
       layer.tiles.push({ mesh, from, count, centre: new THREE.Vector3(), radius: 0 });
       next.set(key, from);
       from += count;
@@ -150,15 +120,12 @@ export class VegetationField extends THREE.LOD {
       tile.centre = bounds.center;
       tile.radius = bounds.radius;
     }
-    if (detailed) {
-      layer.near = createMesh(archetype.near, this.nearMaterial);
-      layer.near.visible = false;
-      // Shaders are built for coloured plants from the start.
-      layer.near.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(0), 3);
-      layer.near.frustumCulled = false;
-    }
+    layer.near = createMesh(archetype.near, this.nearMaterial);
+    layer.near.visible = false;
+    // Shaders are built for coloured plants from the start.
+    layer.near.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(0), 3);
+    layer.near.frustumCulled = false;
     this.plantLayers.push(layer);
-    this.children[0].userData.extraDisposableTextures = [this.textures.leaves, this.textures.relief, this.textures.bark.value];
   }
 
   override update(camera: THREE.Camera): void {
