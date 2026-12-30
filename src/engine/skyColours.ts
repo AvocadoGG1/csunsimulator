@@ -36,35 +36,6 @@ export const skyUniforms = {
   uCloudDrift: { value: 0 },
 };
 
-/** The lights as the standard materials see them, for shaders that do their own shading. */
-export const lightUniforms = {
-  uLightDir: { value: new THREE.Vector3(0, 1, 0) },
-  uLight: { value: new THREE.Color() },
-  uAmbient: { value: new THREE.Color() },
-  /** What glitters on water: the sun until it sets, then the moon. */
-  uGlintDir: { value: new THREE.Vector3(0, 1, 0) },
-  uGlint: { value: new THREE.Color() },
-};
-
-const grey = new THREE.Color();
-
-function updateLights(lighting: TimeOfDayLighting, elevation: number): void {
-  const { uLightDir, uLight, uAmbient, uGlintDir, uGlint } = lightUniforms;
-  uLightDir.value.fromArray(lighting.sunDirection);
-  uLight.value.setHex(lighting.sunColor).multiplyScalar(lighting.sunIntensity / Math.PI);
-  uAmbient.value.setHex(lighting.ambientSkyColor);
-  uAmbient.value.lerp(grey.setScalar(uAmbient.value.r * 0.3 + uAmbient.value.g * 0.6 + uAmbient.value.b * 0.1), 0.35).multiplyScalar(lighting.ambientIntensity * 1.22 / Math.PI);
-  const sun = THREE.MathUtils.smoothstep(elevation / DEG, -0.9, 0.5);
-  if (elevation > -0.9 * DEG) {
-    uGlintDir.value.copy(skyUniforms.uSunDir.value);
-    uGlintDir.value.y = Math.max(uGlintDir.value.y, 0.002);
-    uGlint.value.copy(skyUniforms.uSunDisc.value).multiplyScalar(sun * 0.09 * THREE.MathUtils.lerp(1.6, 0.9, THREE.MathUtils.smoothstep(elevation / DEG, 0, 14)));
-  } else {
-    uGlintDir.value.copy(skyUniforms.uMoonDir.value);
-    uGlint.value.copy(skyUniforms.uMoonLight.value).multiplyScalar(0.10);
-  }
-}
-
 /** Fog colour toward the sun, across it and away from it, then the sun's level direction. Read by every fogged material. */
 const fogSky = new Float32Array(12);
 
@@ -193,7 +164,6 @@ export function updateSky(lighting: TimeOfDayLighting): void {
       next = NaN;
     }
   }
-  updateLights(lighting, elevation);
   for (let i = 0; i < 3; i++) horizonColour([0.12, 0.5, 1][i] * Math.PI, colour).toArray(fogSky, i * 3);
   const flat = Math.hypot(x, z) || 1;
   fogSky.set([x / flat, 0, z / flat], 9);
@@ -282,18 +252,10 @@ ShaderChunk.fog_pars_fragment = /* glsl */ `#ifdef USE_FOG
   uniform vec3 fogColor;
   uniform vec3 fogSky[4];
   varying vec3 vFogView;
-  #ifdef FOG_EXP2
-    uniform float fogDensity;
-  #else
-    uniform float fogNear, fogFar;
-  #endif
+  uniform float fogNear, fogFar;
 #endif`;
 ShaderChunk.fog_fragment = /* glsl */ `#ifdef USE_FOG
-  #ifdef FOG_EXP2
-    float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogView.z * vFogView.z);
-  #else
-    float fogFactor = smoothstep(fogNear, fogFar, -vFogView.z);
-  #endif
+  float fogFactor = smoothstep(fogNear, fogFar, -vFogView.z);
   float fogFacing = dot(normalize((vec4(vFogView, 0.0) * viewMatrix).xz + 1e-5), fogSky[3].xz);
   vec3 fogTint = fogFacing > 0.0 ? mix(fogSky[1], fogSky[0], fogFacing * fogFacing) : mix(fogSky[1], fogSky[2], -fogFacing);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogTint, fogFactor);

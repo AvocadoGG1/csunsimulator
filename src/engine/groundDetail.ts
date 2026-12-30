@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import { letGo } from './letGo';
-import { phoneTexture } from './phoneTextures';
 import { fetchImage } from './download';
 
 /**
  * Sharp detail for soft ground: grass, bark mulch, leaf litter, dry grass, decomposed granite and sandstone.
  *
- * Six CC0 scans (scripts/build_ground_textures.py) sit in one texture array. They are sampled on a triangular
+ * Six CC0 scans (packed by UCSD Simulator) sit in one texture array. They are sampled on a triangular
  * lattice whose every cell takes its own random offset and rotation, so no tile shows from any height, while
  * mipmaps and anisotropic filtering keep the ground crisp up close and calm at a distance. A layer holds only
  * relief, brightness and a red to green balance. Colours come from the caller.
@@ -32,8 +31,6 @@ let loading: Promise<void> | undefined;
 /** Loads the scans once. Ground materials show plain colours until it settles. */
 export function loadGroundDetail(): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve();
-  const packed = phoneTexture('ground');
-  if (packed) { groundDetailUniforms.uGroundDetail.value = packed; return Promise.resolve(); }
   loading ??= (async () => {
     const [surface, chroma] = await Promise.all([fetchImage('/textures/ground/surface.webp'), fetchImage('/textures/ground/chroma.webp')]);
     const canvas = document.createElement('canvas');

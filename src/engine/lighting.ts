@@ -375,12 +375,10 @@ export class LightingRig {
   public update(
     lighting: TimeOfDayLighting,
     playerPos: THREE.Vector3,
-    shadowsEnabled = true,
     drawDistanceMeters = 900
   ): void {
     this.sunLight.color.setHex(lighting.sunColor);
     this.sunLight.intensity = lighting.sunIntensity;
-    this.sunLight.castShadow = shadowsEnabled;
 
     // Snap shadow target to world-space shadow texel grid to prevent shadow swimming
     const texelSize = (this.shadowExtent * 2) / this.shadowMapSize;
@@ -415,16 +413,5 @@ export class LightingRig {
     // Valley air is clearer than the coast these distances were set for.
     this.fog.near = lighting.fogNear * 1.9 * distRatio;
     this.fog.far = Math.max(this.fog.near + 80, lighting.fogFar * distRatio);
-  }
-
-  public dispose(scene: THREE.Scene): void {
-    this.sunLight.shadow.map?.dispose();
-    scene.remove(this.sunLight);
-    scene.remove(this.sunLight.target);
-    scene.remove(this.hemiLight);
-    scene.remove(this.ambientLight);
-    if (scene.fog === this.fog) {
-      scene.fog = null;
-    }
   }
 }

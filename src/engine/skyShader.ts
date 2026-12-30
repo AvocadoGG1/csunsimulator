@@ -5,7 +5,6 @@ import { SKY_GLSL, skyUniforms, updateSky } from './skyColours';
 export interface SkyDomeHandle {
   mesh: THREE.Mesh;
   update(lighting: TimeOfDayLighting, cameraPos: THREE.Vector3): void;
-  dispose(): void;
 }
 
 const SKY_VERTEX_SHADER = /* glsl */ `
@@ -110,10 +109,6 @@ export function createSkyDome(): SkyDomeHandle {
     update(lighting: TimeOfDayLighting, cameraPos: THREE.Vector3): void {
       mesh.position.copy(cameraPos);
       updateSky(lighting);
-    },
-    dispose(): void {
-      geometry.dispose();
-      material.dispose();
     },
   };
 }

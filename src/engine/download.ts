@@ -2,14 +2,12 @@
  * Fetches the files the campus is built from. A slow connection is given all the time it needs, but one that has gone quiet
  * is dropped and tried again, and the loading screen hears of every part that arrives.
  */
-import { graphics } from './device';
 import { inflate } from './packed';
 import { letGo } from './letGo';
-import { unpack } from './packFormat';
 
 /** Set by vite.config.ts. Scripts that bundle parts of the game leave it out, and then files come as they are in `public`. */
 const assets: typeof __CAMPUS_ASSETS__ = typeof __CAMPUS_ASSETS__ === 'undefined' ? {} : __CAMPUS_ASSETS__;
-const total = () => Object.values(assets).reduce((sum, { bytes, only }) => sum + (only && (only === 'phone') !== graphics.packed ? 0 : bytes), 0);
+const total = () => Object.values(assets).reduce((sum, { bytes }) => sum + bytes, 0);
 
 /** Fewer at a time means that a dropped connection costs less finished work. */
 const AT_ONCE = 8;
@@ -51,7 +49,7 @@ async function attempt(url: string): Promise<Uint8Array<ArrayBuffer>> {
   if (running.size === 0) { quiet = 0; watch = window.setInterval(tick, 1000); }
   running.add(request);
   try {
-    const response = await fetch(assets[url]?.packed ?? url, { signal: request.signal });
+    const response = await fetch(url, { signal: request.signal });
     if (!response.ok) {
       const message = `${url}: ${response.status}`;
       throw response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429 ? new Refused(message) : new Error(message);
@@ -107,11 +105,7 @@ async function download(url: string): Promise<ArrayBuffer> {
 
 /** The contents of a campus file, unpacked. Give the name it has in `public`. */
 export async function fetchCampus(url: string): Promise<ArrayBuffer> {
-  const data = await download(url);
-  if (!assets[url]?.packed) return inflate(data);
-  const plain = unpack(data);
-  letGo(new Uint8Array(data));
-  return plain;
+  return inflate(await download(url));
 }
 
 export async function fetchCampusJson<T>(url: string): Promise<T> {

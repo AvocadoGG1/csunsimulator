@@ -1,5 +1,5 @@
 /**
- * Undoes the reordering that `build/packAssets.ts` applies before Brotli. Neighbouring numbers in a height grid or a mesh are
+ * Undoes the reordering that `tools/cast.mjs` applies before gzip. Neighbouring numbers in a height grid or a mesh are
  * close together, so their differences, split into low and high bytes, compress far better. No value changes.
  *
  * Layout: 'UCPK', the segment count, then per segment its bytes, element width (0 = stored as it is) and lag, then the data.
@@ -21,7 +21,7 @@ export function unpack(packed: ArrayBuffer): ArrayBuffer {
     else {
       // Straight into the result where the numbers line up with it.
       const n = size / width, [home, start] = to % width ? [new ArrayBuffer(size), 0] : [out.buffer, to];
-      const values = width === 2 ? new Uint16Array(home, start, n) : width === 4 ? new Uint32Array(home, start, n) : new Uint8Array(home, start, n);
+      const values = width === 2 ? new Uint16Array(home, start, n) : new Uint8Array(home, start, n);
       for (let i = 0; i < n; i++) {
         let value = source[i];
         for (let k = 1; k < width; k++) value |= source[k * n + i] << (8 * k);

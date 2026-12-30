@@ -1,9 +1,3 @@
-export interface GraphicsSettings {
-  shadowsEnabled: boolean;
-  drawDistanceMeters: number;
-  timeScale: number; // real-time vs accelerated day/night cycle
-}
-
 export interface TimeOfDayLighting {
   hour: number;
   /** Direction of the main light: the sun, the glow after it sets, or the moon. */

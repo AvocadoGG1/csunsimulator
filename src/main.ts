@@ -94,7 +94,7 @@ async function begin(): Promise<void> {
     crowd.update(dt, centre); traffic.update(dt, player.position);
     grass.update(centre.x, centre.z, drawn.quality.grass);
     const light = computeTimeOfDayLighting(hour), metres = renderer.viewMeters();
-    rig.update(light, centre, true, metres);
+    rig.update(light, centre, metres);
     sky.update(light, camera.position); renderer.setTimeOfDayLighting(light);
     const night = THREE.MathUtils.smoothstep(light.windowEmissiveIntensity, 0.4, 0.92);
     facadeUniforms.uGlow.value = night; lampUniform.value = night;
