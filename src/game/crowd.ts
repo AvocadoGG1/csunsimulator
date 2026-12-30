@@ -1,12 +1,12 @@
 /** Students on the walks round the player. Close ones are full bodies, the rest are cheap instanced figures. */
 import * as THREE from 'three';
-import { drawn } from '../engine/quality';
+import { drawn, QUALITY } from '../engine/quality';
 import { peopleAssets } from '../people/assets';
 import { bakeFigure, FigureBatch, figureMaterial } from '../people/figures';
 import { Person } from '../people/person';
 import { wrapAngle } from '../people/quat';
 import { BAGS, type Look, TOPS } from '../people/wardrobe';
-import { campus, groundAt, indoors } from '../world/campus';
+import { campus, indoors } from '../world/campus';
 import { solids } from '../world/solids';
 
 interface Edge { a: number; b: number; ax: number; az: number; bx: number; bz: number; l: number; w: number }
@@ -48,7 +48,7 @@ export class Crowd {
   private readonly gaze = new THREE.Vector3();
   private readonly templates: string[];
 
-  constructor(count: number) {
+  constructor() {
     const node = (x: number, z: number): number => { const k = `${Math.round(x * 2)},${Math.round(z * 2)}`; let n = this.nodes.get(k); if (n === undefined) { n = this.links.length; this.links.push([]); this.nodes.set(k, n); } return n; };
     for (const w of campus.walks) for (let i = 2; i < w.p.length; i += 2) {
       const [ax, az, bx, bz] = [w.p[i - 2], w.p[i - 1], w.p[i], w.p[i + 1]], l = Math.hypot(bx - ax, bz - az);
@@ -61,11 +61,15 @@ export class Crowd {
       this.links[a].push(e); this.links[b].push(e);
       const k = `${Math.floor(mx / 40)},${Math.floor(mz / 40)}`, list = this.near.get(k); if (list) list.push(e); else this.near.set(k, [e]);
     }
-    const all = peopleAssets().templates.filter((t) => t.id !== 'player'), { material } = figureMaterial(), size = Math.ceil(count / 12) + 6;
+    const all = peopleAssets().templates.filter((t) => t.id !== 'player'), { material } = figureMaterial(), room = 2 * (Math.ceil(QUALITY.full.crowd / 12) + 6);
     this.templates = all.filter((_, i) => i % Math.max(1, Math.floor(all.length / 14)) === 0).slice(0, 14).map((t) => t.id);
-    for (const template of this.templates) { const b = new FigureBatch(bakeFigure({ template, bag: 0x808080, cap: null }), material, count > 40 ? size * 2 : count); b.mesh.castShadow = true; b.mesh.userData.moves = true; this.batches.push(b); this.group.add(b.mesh); }
+    for (const template of this.templates) { const b = new FigureBatch(bakeFigure({ template, bag: 0x808080, cap: null }), material, room); b.mesh.castShadow = true; b.mesh.userData.moves = true; this.batches.push(b); this.group.add(b.mesh); }
+  }
+  /** Lets people in or sends them away, until there are as many as the quality level asks for. */
+  private gather(count: number): void {
+    for (const w of this.walkers.splice(count)) w.body?.dispose();
     const pick = <T>(l: readonly T[]): T => l[Math.floor(Math.random() * l.length)];
-    for (let n = 0; n < count; n++) {
+    for (let n = this.walkers.length; n < count; n++) {
       const batch = n % this.templates.length;
       this.walkers.push({ n, batch, look: { template: this.templates[batch], top: Math.random() < 0.16 ? 0xc8102e : pick(TOPS), bottom: pick(BOTTOMS), bag: Math.random() < 0.55 ? pick(BAGS) : null, cap: null }, edge: -1, from: 0, s: 0, pace: 1.1 + Math.random() * 0.5, side: Math.random() - 0.35, x: 1e6, y: 0, z: 1e6, yaw: 0, step: Math.random() * 6, body: null, talking: 0, still: false });
     }
@@ -80,7 +84,7 @@ export class Crowd {
       if (Math.hypot((g.ax + g.bx) / 2 - px, (g.az + g.bz) / 2 - pz) < least * 0.8) continue;
       w.edge = e; w.from = Math.random() < 0.5 ? g.a : g.b; w.s = Math.random() * g.l; w.still = Math.random() < 0.1; w.talking = 0;
       const k = w.from === g.a ? w.s / g.l : 1 - w.s / g.l;
-      w.x = g.ax + (g.bx - g.ax) * k; w.z = g.az + (g.bz - g.az) * k; w.y = groundAt(w.x, w.z); w.yaw = Math.random() * 6.28;
+      w.x = g.ax + (g.bx - g.ax) * k; w.z = g.az + (g.bz - g.az) * k; w.y = solids.stand(w.x, w.z); w.yaw = Math.random() * 6.28;
       return;
     }
     w.edge = -1; w.x = w.z = 1e6;
@@ -88,13 +92,13 @@ export class Crowd {
 
   update(dt: number, player: THREE.Vector3): void {
     const reach = drawn.quality.peopleMeters, close = Math.min(30, drawn.quality.closeMeters);
+    if (this.walkers.length !== drawn.quality.crowd) this.gather(drawn.quality.crowd);
     let made = 0, bodies = 0;
     for (const b of this.batches) b.count = 0;
-    const ranked = this.walkers;
-    for (const w of ranked) if (w.body) bodies++;
-    for (const w of ranked) {
+    for (const w of this.walkers) if (w.body) bodies++;
+    for (const w of this.walkers) {
       let d = Math.hypot(w.x - player.x, w.z - player.z);
-      if (w.edge < 0 || d > reach + 20) { const first = w.x > 1e5 && this.line < 1e9; this.settle(w, player.x, player.z, first ? 8 : 60, reach * 0.9); d = Math.hypot(w.x - player.x, w.z - player.z); }
+      if (w.edge < 0 || d > reach + 20) { const first = w.x > 1e5; this.settle(w, player.x, player.z, first ? 8 : 60, reach * 0.9); d = Math.hypot(w.x - player.x, w.z - player.z); }
       if (w.edge < 0) { if (w.body) { w.body.dispose(); w.body = null; } continue; }
       let e = this.edges[w.edge], speed = 0;
       if (w.talking > 0) w.talking -= dt;
@@ -116,11 +120,13 @@ export class Crowd {
         // Steps round the player.
         const gx = tx - player.x, gz = tz - player.z, g = Math.hypot(gx, gz);
         if (g < 0.9 && g > 0.01 && Math.abs(player.y - w.y) < 2) { tx += gx / g * (0.9 - g); tz += gz / g * (0.9 - g); }
+        // From below the terrace a walk runs into the back of the library stair. There people turn round.
+        if (solids.stand(tx, tz) > w.y + 1.2) { w.from = w.from === e.a ? e.b : e.a; w.s = e.l - w.s + 0.5; tx = w.x; tz = w.z; }
         const q = 1 - Math.exp(-dt * 5);
         w.x += (tx - w.x) * q; w.z += (tz - w.z) * q;
         w.yaw += wrapAngle(Math.atan2(ux, uz) - w.yaw) * q;
       }
-      const floor = d < 70 ? solids.floor(w.x, w.z, w.y + 0.2) : groundAt(w.x, w.z);
+      const floor = d < 70 ? solids.floor(w.x, w.z, w.y + 0.2) : solids.stand(w.x, w.z);
       w.y += (floor - w.y) * Math.min(1, dt * 12);
       w.step += speed * dt * 4.1;
       if (d < close && Math.abs(player.y - w.y) < 40) {

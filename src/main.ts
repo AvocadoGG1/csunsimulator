@@ -69,7 +69,7 @@ async function begin(): Promise<void> {
   scene.add(grass.mesh, traffic.group, mountains.mesh, sky.mesh);
   ui.progress(0.95, 'Waking the students');
   await new Promise((r) => setTimeout(r, 16));
-  const crowd = new Crowd(drawn.quality.crowd);
+  const crowd = new Crowd();
   player = new Player(); follow = new FollowCamera(camera);
   scene.add(crowd.group, player.group);
   player.teleport(0, 30, undefined, Math.PI);

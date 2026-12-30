@@ -69,7 +69,7 @@ export function buildTrees(): THREE.Group {
 /** Blades of grass that follow the player over the lawns. */
 export class Grass {
   readonly mesh: THREE.InstancedMesh;
-  private x = 1e9; private z = 1e9;
+  private x = 1e9; private z = 1e9; private share = 0;
   constructor(private readonly count = 26000, private readonly reach = 26) {
     const p: number[] = [], n: number[] = [], c: number[] = [], random = mulberry32(7);
     for (let i = 0; i < 9; i++) {
@@ -86,8 +86,8 @@ export class Grass {
     this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.userData.moves = true;
   }
   update(x: number, z: number, share: number): void {
-    if (Math.hypot(x - this.x, z - this.z) < 3.5) return;
-    this.x = x; this.z = z;
+    if (share === this.share && Math.hypot(x - this.x, z - this.z) < 3.5) return;
+    this.x = x; this.z = z; this.share = share;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), s = new THREE.Vector3(), colour = new THREE.Color();
     // Tufts belong to places, so they stay put while the player walks.
     const cell = this.reach * 2 / Math.sqrt(this.count * share), i0 = Math.ceil((x - this.reach) / cell), j0 = Math.ceil((z - this.reach) / cell), n = Math.floor(this.reach * 2 / cell);
