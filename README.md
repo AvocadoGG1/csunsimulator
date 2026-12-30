@@ -59,6 +59,7 @@ With `npm run dev` running and Chrome installed:
 
 ```
 npm run typecheck
+npm run check                # walks and flies through the campus in Node, needs neither of the two
 node tools/cast.mjs          # packs the people the game uses out of data/people, after giving someone new a part
 node tools/play.mjs          # plays with real key presses
 node tools/tour.mjs <folder> # travels to every place, saves pictures

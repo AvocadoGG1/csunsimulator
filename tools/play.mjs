@@ -29,7 +29,10 @@ try {
   const map = await page.evaluate(() => { const c = [...document.querySelectorAll('canvas')].find((c) => { const r = c.getBoundingClientRect(); return r.width > 300 && r.width < innerWidth && getComputedStyle(c).visibility !== 'hidden'; }); const r = c?.getBoundingClientRect(); return r && [r.left + r.width * 0.55, r.top + r.height * 0.5]; });
   a = await state(); if (map) await page.mouse.click(...map); await wait(700); b = await state(); check('map click travels', Math.hypot(a.x - b.x, a.z - b.z) > 5, `${b.x.toFixed(0)},${b.z.toFixed(0)}`);
   if (await page.evaluate(() => !!sim.ui.open)) await page.keyboard.press('Escape');
-  await page.keyboard.press('KeyH'); await wait(400); await snap('p_help'); await page.keyboard.press('KeyH');
+  await page.keyboard.press('KeyH'); await wait(400); await snap('p_help');
+  const crowd = {}; for (const q of ['light', 'full', 'balanced']) { await page.click(`#help [data-q=${q}]`); await wait(400); crowd[q] = await page.evaluate(() => sim.crowd.walkers.length); }
+  check('Graphics changes the crowd at once', crowd.light === 90 && crowd.full === 320 && crowd.balanced === 240, JSON.stringify(crowd));
+  await page.keyboard.press('KeyH');
   await go(0, 20); await wait(2500);
   await page.evaluate(() => { const c = sim.crowd, p = sim.player.position, w = c.walkers.filter((w) => w.edge >= 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; w.still = true; sim.player.teleport(w.x + 1.2, w.z + 1.2); sim.follow.snap(); });
   await wait(700); await page.keyboard.press('KeyE'); await wait(900); await snap('p_talk');

@@ -13,6 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "check": "node tools/check.mjs",
     "data:fetch": "node tools/fetch.mjs",
     "data:lidar": "node tools/lidar.mjs",
     "data:build": "node tools/build.mjs"

@@ -6,7 +6,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
   if (phone) await page.screenshot({ path: `${out}/m0.jpg`, type: 'jpeg' });
   await page.evaluate(() => document.querySelector('#start button').click()); await wait(1200);
-  if (phone) await page.screenshot({ path: `${out}/m1.jpg`, type: 'jpeg' });
+  if (phone) {
+    await page.screenshot({ path: `${out}/m1.jpg`, type: 'jpeg' });
+    await page.tap('#touch [data-k=KeyH]'); await wait(400); await page.screenshot({ path: `${out}/m2.jpg`, type: 'jpeg' });
+    const help = await page.evaluate(() => sim.ui.open === 'help' && document.querySelector('#help [data-q=full]').getBoundingClientRect().height > 0);
+    console.log(help ? 'Help opens' : 'Help does not open'); process.exitCode = help ? 0 : 1;
+  }
   else {
     const places = await page.evaluate(async () => (await import('/src/world/places.ts')).PLACES);
     for (const p of places) {
