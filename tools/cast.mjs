@@ -1,5 +1,5 @@
 /**
- * Picks the people who appear in the game out of public/people/people.* and packs them into public/people/cast.*, which is
+ * Picks the people who appear in the game out of data/people and packs them into public/people/cast.*, which is
  * all the game downloads. They are put in an order that packs better (src/engine/packFormat.ts), and only the pictures of
  * skin and clothes that somebody here wears are listed, so that the others take no room on the graphics card.
  * Run it again after giving someone new a part: node tools/cast.mjs
@@ -9,8 +9,9 @@ import zlib from 'node:zlib';
 
 /** Everyone the crowd is drawn from. The player (hisp_m3) and the Matador statue (east_m3) are among them. */
 const CAST = ['white_m1', 'white_m3', 'white_f2', 'east_m1', 'east_m3', 'east_f2', 'south_m1', 'south_m3', 'south_f2', 'hisp_m1', 'hisp_m3', 'hisp_f2', 'black_m1', 'black_m3'];
-const FOLDER = 'public/people/';
-const manifest = JSON.parse(fs.readFileSync(`${FOLDER}people.json`, 'utf8')), bin = zlib.gunzipSync(fs.readFileSync(`${FOLDER}people.bin.gz`));
+/** The whole library of people stays out of public, so that it is not published with the game. */
+const SOURCE = 'data/people/', FOLDER = 'public/people/';
+const manifest = JSON.parse(fs.readFileSync(`${SOURCE}people.json`, 'utf8')), bin = zlib.gunzipSync(fs.readFileSync(`${SOURCE}people.bin.gz`));
 
 /** Differences from the number `lag` places before, with the low bytes first and the high bytes after them. */
 function reorder(bytes, width, lag) {
