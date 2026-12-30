@@ -1,15 +1,13 @@
 /**
- * Loads the people built by scripts/build_people.py (MakeHuman CC0 assets, see docs/people.md).
+ * Loads the people packed by tools/cast.mjs (MakeHuman CC0 assets, see public/people/LICENSE.md).
  * Only those named in tools/cast.mjs are in the files the game loads.
  * Every person of one template shares its geometry. Colours and hidden add-ons live in the bone texture.
  */
 import * as THREE from 'three';
-import { graphics, handheld } from '../engine/device';
+import { handheld } from '../engine/device';
 import { fetchBlob, fetchCampus, fetchCampusJson } from '../engine/download';
 import { letGo } from '../engine/letGo';
 import { unpack } from '../engine/packFormat';
-import { loadPhoneTextures, phoneTexture } from '../engine/phoneTextures';
-import { loadBeachwear, type Beachwear } from './beachwear';
 
 export type PartName =
   | 'skin' | 'eyes' | 'lashes' | 'teeth' | 'hair' | 'top' | 'inner' | 'bottom' | 'shoes' | 'pack' | 'straps'
@@ -58,7 +56,6 @@ export interface PeopleAssets {
   parts: PartName[];
   templates: PersonTemplate[];
   byId: Map<string, PersonTemplate>;
-  beachwear: Beachwear;
   layers: THREE.Texture;
   /** Average linear colour of each layer, used to turn a wanted colour into a tint. */
   layerMean(name: string): [number, number, number];
@@ -90,7 +87,6 @@ function halved({ data, width, height }: ImageData): ImageData {
 }
 
 async function loadLayers(manifest: PeopleManifest): Promise<THREE.Texture> {
-  if (graphics.packed) { await loadPhoneTextures(); return phoneTexture('people')!; }
   const size = manifest.layerSize / (handheld ? 2 : 1);
   const depth = manifest.layers.length;
   const bytes = size * size * 4;
@@ -159,8 +155,8 @@ function buildTemplate(record: TemplateRecord, bin: ArrayBuffer): PersonTemplate
 async function load(): Promise<PeopleAssets> {
   const manifest = await fetchCampusJson<PeopleManifest>(`${FOLDER}cast.json`);
   const boneIndex = Object.fromEntries(manifest.bones.map((b, i) => [b[0], i]));
-  const [bin, layers, beachwear] = await Promise.all([
-    fetchCampus(`${FOLDER}cast.bin.gz`).then(unpack), loadLayers(manifest), loadBeachwear(`${FOLDER}beachwear.bin.gz`, manifest.layers, manifest.parts, boneIndex),
+  const [bin, layers] = await Promise.all([
+    fetchCampus(`${FOLDER}cast.bin.gz`).then(unpack), loadLayers(manifest),
   ]);
   const templates = manifest.people.map((record) => buildTemplate(record, bin));
   const means = new Map(manifest.layers.map((name, i) => [name, manifest.means[i]]));
@@ -171,7 +167,6 @@ async function load(): Promise<PeopleAssets> {
     parts: manifest.parts,
     templates,
     byId: new Map(templates.map((t) => [t.id, t])),
-    beachwear,
     layers,
     layerMeanAt: (index) => manifest.means[index] ?? [0.5, 0.5, 0.5],
     layerMean: (name) => means.get(name) ?? [0.5, 0.5, 0.5],
@@ -189,5 +184,3 @@ export function peopleAssets(): PeopleAssets {
   if (!loaded) throw new Error('preloadPeople() must finish before people are created');
   return loaded;
 }
-
-export const peopleReady = (): boolean => loaded !== null;

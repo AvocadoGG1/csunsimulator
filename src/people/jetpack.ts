@@ -68,7 +68,7 @@ export function buildJetpack(): Jetpack {
     })
   );
 
-  // Backplate frame & center Triton core manifold
+  // Backplate frame & center core manifold
   const jetPlate = new THREE.Mesh(
     own(new THREE.BoxGeometry(0.28, 0.34, 0.055)),
     jetGunmetalMat

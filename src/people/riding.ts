@@ -1,5 +1,4 @@
-/** Body positions on a board, scooter, bicycle or jetpack, in body space. */
-import { BIKE } from './props';
+/** Body positions on a board, scooter or jetpack, in body space. */
 import type { Mount, Person } from './person';
 import { clamp, lerp, smoothstep } from './quat';
 
@@ -79,37 +78,6 @@ export class Rider {
     Object.assign(feet.R!, { x: -0.035, y: deck, z: -0.17 * k, yaw: -0.35, pitch: 0 });
     this.grips(0.2 * k, 1.155 * k, 0.215 * k, 1.25);
     this.apply('scooter');
-  }
-
-  /** Feet turn with the cranks. Stopped riders put a foot down. */
-  bicycle(m: Motion): void {
-    const { mount, k } = this;
-    const { hips, feet } = mount;
-    const stopped = 1 - smoothstep(0.2, 1.2, m.speed);
-    const angle = m.rolled / 0.92;
-    const [by, bz] = BIKE.crank;
-    const { frame } = this.person.body;
-    hips.x = stopped * 0.05;
-    hips.y = BIKE.saddle * k + 0.1 - frame.hipOffset.L[1] - 0.02 - stopped * 0.03;
-    hips.z = -0.265 * k;
-    hips.pitch = 0.3;
-    hips.yaw = Math.sin(angle) * 0.03;
-    hips.roll = Math.cos(angle) * 0.02;
-    for (const s of ['L', 'R'] as const) {
-      const sign = s === 'L' ? 1 : -1;
-      const a = angle + (s === 'L' ? 0 : Math.PI);
-      const foot = feet[s]!;
-      const down = s === 'L' ? stopped : 0;
-      // The ball of the foot is on the pedal, so the ankle sits behind it.
-      foot.x = lerp(0.125 * k, 0.24, down) * sign;
-      foot.y = lerp((by - Math.cos(a) * BIKE.crankLength + 0.012) * k, 0, down);
-      foot.z = lerp((bz - Math.sin(a) * BIKE.crankLength) * k - frame.sole.ball, 0.02, down);
-      foot.yaw = 0.05 * sign;
-      foot.pitch = lerp(-0.16 + 0.2 * Math.sin(a - 0.6), 0, down);
-    }
-    const [gx, gy, gz] = BIKE.grip;
-    this.grips(gx * k, (gy + 0.035) * k, (gz - 0.085) * k, 1.05);
-    this.apply('bike');
   }
 
   private grips(x: number, y: number, z: number, pitch: number): void {

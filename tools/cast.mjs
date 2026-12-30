@@ -22,8 +22,8 @@ function reorder(bytes, width, lag) {
   return out;
 }
 
-/** The pictures these people use, by their place in people.json. Swimmers also wear `small` and `shorts` (src/people/beachwear.ts). */
-const worn = new Set(['small', 'shorts'].map((name) => manifest.layers.indexOf(name)));
+/** The pictures these people use, by their place in people.json. */
+const worn = new Set();
 for (const id of CAST) {
   const record = manifest.people.find((p) => p.id === id);
   if (!record) throw new Error(`Nobody is called ${id}.`);

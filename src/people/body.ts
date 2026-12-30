@@ -194,10 +194,6 @@ export class Body {
     this.mesh.geometry = this.template.geometries[level];
   }
 
-  set(name: string, pitch: number, yaw = 0, roll = 0): void {
-    qEuler(this.local, bone(name) * 4, pitch, yaw, roll);
-  }
-
   /** Runs down the chain from `first` to `last` using the local turns. */
   private chain(first: number, last: number): void {
     const { parents } = peopleAssets();

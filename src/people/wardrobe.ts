@@ -1,9 +1,7 @@
 /** Picks a template and colours for a person, so few people on campus look alike. */
 import * as THREE from 'three';
-import { peopleAssets, type Family, type PartName, type PersonTemplate } from './assets';
-import { FABRIC_MEAN, type Swim } from './beachwear';
+import { peopleAssets, type PartName, type PersonTemplate } from './assets';
 import { Body } from './body';
-import { type Uniform, wearUniform } from './uniform';
 
 export function seededRandom(key: string): () => number {
   let state = 2166136261;
@@ -20,17 +18,8 @@ export function seededRandom(key: string): () => number {
 }
 
 export interface Look {
-  /** A fixed template, or leave it out to choose by family, sex and age. */
-  template?: string;
-  /** Templates to pass over, such as those of people nearby. */
-  not?: readonly string[];
-  family?: Family;
-  masculine?: boolean;
-  mature?: boolean;
-  /** Garment layers to prefer, such as `shorts` for a runner. */
-  wear?: readonly string[];
-  /** Barefoot in beach clothes. Nobody wears them unless this is set. */
-  swim?: Swim;
+  /** Who it is, by the name in tools/cast.mjs. */
+  template: string;
   skin?: number;
   hair?: number;
   top?: number;
@@ -42,8 +31,6 @@ export interface Look {
   glasses?: boolean;
   cap?: number | null;
   helmet?: number | null;
-  /** Team kit painted over the clothes. */
-  uniform?: Uniform;
   /** Uniform size, 1 for the template's own height. */
   scale?: number;
 }
@@ -71,28 +58,15 @@ function toLinear(hex: number): [number, number, number] {
 function paint(body: Body, part: PartName, hex: number, gain = 1): void {
   const layer = body.template.layers[part];
   const [r, g, b] = toLinear(hex).map((c) => c * gain);
-  if (!layer && (part === 'top' || part === 'inner')) { body.tint(part, r / FABRIC_MEAN, g / FABRIC_MEAN, b / FABRIC_MEAN); return; }
   if (!layer || OWN_COLOUR.has(layer)) { body.tint(part, r, g, b); return; }
   const mean = peopleAssets().layerMean(layer);
   body.tint(part, r / Math.max(mean[0], 0.02), g / Math.max(mean[1], 0.02), b / Math.max(mean[2], 0.02));
 }
 
-function chooseTemplate(look: Look, random: () => number): PersonTemplate {
-  const { templates, byId } = peopleAssets();
-  if (look.template) {
-    const exact = byId.get(look.template);
-    if (exact) return exact;
-    console.warn(`${look.template} is not in tools/cast.mjs, so someone else stands in.`);
-  }
-  const masculine = look.masculine ?? random() < 0.5;
-  let pool = templates.filter((t) => t.id !== 'player' && t.masculine === masculine && (!look.family || t.family === look.family));
-  const mature = pool.filter((t) => (t.old > 0.2) === Boolean(look.mature));
-  if (mature.length) pool = mature;
-  const dressed = pool.filter((t) => look.wear?.some((name) => t.layers.top === name || t.layers.bottom === name));
-  if (dressed.length) pool = dressed;
-  const fresh = pool.filter((t) => !look.not?.some((id) => id === t.id || id.startsWith(t.id + '~')));
-  if (fresh.length) pool = fresh;
-  return pool[Math.floor(random() * pool.length)] ?? templates[0];
+function chooseTemplate(look: Look): PersonTemplate {
+  const template = peopleAssets().byId.get(look.template);
+  if (!template) throw new Error(`${look.template} is not in tools/cast.mjs.`);
+  return template;
 }
 
 export function bottomColour(layer: string | undefined, pick: <T>(items: readonly T[]) => T): number {
@@ -103,11 +77,11 @@ export function bottomColour(layer: string | undefined, pick: <T>(items: readonl
 }
 
 /** Builds a dressed body. The same seed and look always give the same person. */
-export function dressBody(seed: string, look: Look = {}): Body {
+export function dressBody(seed: string, look: Look): Body {
   const random = seededRandom(seed + ':look');
   const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)];
-  const chosen = chooseTemplate(look, random), { beachwear } = peopleAssets();
-  const body = new Body(look.swim && beachwear.has(chosen) ? beachwear.dress(chosen, look.swim) : chosen);
+  const chosen = chooseTemplate(look);
+  const body = new Body(chosen);
   const { template } = body;
 
   const skinMean = peopleAssets().layerMean(template.layers.skin ?? '');
@@ -122,14 +96,13 @@ export function dressBody(seed: string, look: Look = {}): Body {
   paint(body, 'hair', look.hair ?? template.hair, 1.5);
   const top = look.top ?? pick(TOPS);
   paint(body, 'top', top);
-  if (look.swim) paint(body, 'inner', look.swim.sleeve ?? top);
   const suited = template.layers.top === 'suit';
   if (suited) body.tint('top', ...toLinear(look.top ?? pick([0xffffff, 0xb9c0cc])));
   paint(body, 'bottom', look.bottom ?? bottomColour(template.layers.bottom, pick));
   const shoe = template.layers.shoes ?? '';
   paint(body, 'shoes', look.shoes ?? (shoe === 'boots_f' ? pick(BOOTS) : OWN_COLOUR.has(shoe) ? 0xffffff : pick(SNEAKERS)));
 
-  const bag = look.bag === undefined ? (random() < (look.mature ? 0.2 : 0.48) ? pick(BAGS) : null) : look.bag;
+  const bag = look.bag === undefined ? (random() < 0.48 ? pick(BAGS) : null) : look.bag;
   const strap = look.strap ?? bag;
   for (const part of ['pack', 'straps'] as const) body.show(part, bag !== null);
   if (bag !== null) {
@@ -139,10 +112,10 @@ export function dressBody(seed: string, look: Look = {}): Body {
   }
   const roll = random();
   const helmet = look.helmet ?? null;
-  const cap = helmet !== null ? null : look.cap === undefined ? (!look.mature && roll < 0.1 ? pick(CAPS) : null) : look.cap;
+  const cap = helmet !== null ? null : look.cap === undefined ? (roll < 0.1 ? pick(CAPS) : null) : look.cap;
   const headphones = cap !== null || helmet !== null ? null
-    : look.headphones === undefined ? (!look.mature && roll > 0.86 ? pick(PHONES) : null) : look.headphones;
-  const glasses = look.glasses ?? random() < (look.mature ? 0.42 : 0.16);
+    : look.headphones === undefined ? (roll > 0.86 ? pick(PHONES) : null) : look.headphones;
+  const glasses = look.glasses ?? random() < 0.16;
   for (const [part, colour] of [['cap', cap], ['headphones', headphones], ['helmet', helmet]] as const) {
     body.show(part, colour !== null);
     if (colour !== null) { const c = toLinear(colour); body.tint(part, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6); }
@@ -150,7 +123,6 @@ export function dressBody(seed: string, look: Look = {}): Body {
   body.show('glasses', glasses);
   if (glasses) { const c = toLinear(pick([0x1a1a1c, 0x4a3426, 0x8a8c90])); body.tint('glasses', c[0], c[1], c[2]); }
   body.show('phone', false);
-  if (look.uniform) wearUniform(body, look.uniform);
   body.mesh.scale.setScalar(look.scale ?? 0.97 + random() * 0.06);
   return body;
 }

@@ -62,15 +62,6 @@ export function qLimb(out: Flat, o: number, dx: number, dy: number, dz: number, 
   }
 }
 
-export function qSlerpInto(out: Flat, o: number, b: Flat, j: number, t: number): void {
-  let bx = b[j], by = b[j + 1], bz = b[j + 2], bw = b[j + 3];
-  if (out[o] * bx + out[o + 1] * by + out[o + 2] * bz + out[o + 3] * bw < 0) { bx = -bx; by = -by; bz = -bz; bw = -bw; }
-  const x = out[o] + (bx - out[o]) * t, y = out[o + 1] + (by - out[o + 1]) * t;
-  const z = out[o + 2] + (bz - out[o + 2]) * t, w = out[o + 3] + (bw - out[o + 3]) * t;
-  const n = Math.hypot(x, y, z, w) || 1;
-  out[o] = x / n; out[o + 1] = y / n; out[o + 2] = z / n; out[o + 3] = w / n;
-}
-
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const smoothstep = (a: number, b: number, v: number): number => {

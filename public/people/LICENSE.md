@@ -1,10 +1,9 @@
 # People asset licence
 
-`people.json`, `people.bin.gz` and `layers-*.webp` are derived from MakeHuman assets published by the
-MakeHuman community under CC0 1.0 Universal. They were rebuilt by `scripts/build_people.py`.
-`beachwear.bin.gz` holds the same bodies without clothes over them and a pair of trunks cut from `male_casualsuit04`,
-both CC0 as well. It is made by `scripts/build_beachwear.py`.
-`docs/people.md` lists every source file, its author and where it came from.
+`cast.json`, `cast.bin.gz` and `layers-*.webp` here are derived from MakeHuman assets published by the MakeHuman community
+under CC0 1.0 Universal. [UCSD Simulator](https://github.com/brianzliu/ucsd-simulator) built `people.json`, `people.bin.gz`
+and the layers from them, and its `docs/people.md` lists every source file, its author and where it came from.
+`tools/cast.mjs` picks the people of this campus out of those.
 
 The licence text below is the copy that ships with MakeHuman as `LICENSE.ASSETS.md`.
 

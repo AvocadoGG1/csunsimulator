@@ -7,9 +7,6 @@ export type Ground = (x: number, z: number, y: number) => number;
 
 interface Standing { y: number; scale: number; ground: Ground }
 
-/** Look this far above the body for ground: treads ahead on a steep flight are well over knee height. */
-export const FOOT_REACH = 0.85;
-
 /** Feet reach down a step or two, not over the edge of a wall. */
 export const groundNear = (p: Standing, x: number, z: number): number => clamp(p.ground(x, z, p.y), p.y - 0.62, p.y + 0.62);
 

@@ -1,8 +1,6 @@
 /** One material draws everyone. Bone matrices and the part tints both come from the per-person bone texture. */
 import * as THREE from 'three';
 import { peopleAssets } from './assets';
-import { TRIDENT_VERTEX } from './trident';
-import { lettering, UNIFORM_PARS, UNIFORM_VERTEX, UNIFORM_VERTEX_PARS } from './uniform';
 
 /** Bone texture width in texels: 33 bones fill the first 132, tints start at row 9. */
 export const TEXELS = 16;
@@ -58,7 +56,6 @@ const COLOUR = /* glsl */ `
   } else {
     diffuseColor.rgb = mix(texel.rgb, min(texel.rgb * vTint.rgb, vec3(0.82)), texel.a);
   }
-  if (vKit > 0.5) diffuseColor.rgb = uniformAt(diffuseColor.rgb, texel);
   gSkin = vPart == 0.0 ? 1.0 : 0.0;
 `;
 
@@ -82,10 +79,9 @@ export function personMaterials(): { surface: THREE.MeshStandardMaterial; depth:
   surface.shadowSide = THREE.BackSide;
   surface.onBeforeCompile = (shader) => {
     shader.uniforms.personLayers = layers;
-    shader.uniforms.uLettering = { value: lettering() };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n' + PART_PARS + UNIFORM_VERTEX_PARS)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PART_VERTEX + HAT_VERTEX + TRIDENT_VERTEX + UNIFORM_VERTEX)
+      .replace('#include <common>', '#include <common>\n' + PART_PARS)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PART_VERTEX + HAT_VERTEX)
       .replace('#include <project_vertex>', '#include <project_vertex>\n' + HIDE_VERTEX);
     // Light bleeds a little past the shadow line on skin, most of it red.
     const lights = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
@@ -97,7 +93,7 @@ export function personMaterials(): { surface: THREE.MeshStandardMaterial; depth:
 	reflectedLight.directDiffuse += diffuseIrradiance * BRDF_Lambert( material.diffuseColor );`,
     );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FRAGMENT_PARS + UNIFORM_PARS)
+      .replace('#include <common>', '#include <common>\n' + FRAGMENT_PARS)
       .replace('#include <map_fragment>', COLOUR)
       .replace('#include <roughnessmap_fragment>', ROUGHNESS)
       .replace('#include <lights_physical_pars_fragment>', lights);
@@ -111,24 +107,4 @@ export function personMaterials(): { surface: THREE.MeshStandardMaterial; depth:
   };
   shared = { surface, depth };
   return shared;
-}
-
-let indoor: { surface: THREE.MeshStandardMaterial; light: { value: number } } | null = null;
-
-/** The same material for people under ceiling lamps, which light them from above by `light`. */
-export function indoorSurface(light: { value: number }): THREE.MeshStandardMaterial {
-  if (indoor?.light === light) return indoor.surface;
-  const { surface: open } = personMaterials(), surface = open.clone();
-  surface.shadowSide = open.shadowSide;
-  surface.onBeforeCompile = (shader, renderer) => {
-    open.onBeforeCompile(shader, renderer);
-    shader.uniforms.uLamps = light;
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uLamps;')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  totalEmissiveRadiance += diffuseColor.rgb * uLamps * (0.75 + 0.45 * dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));`);
-  };
-  surface.customProgramCacheKey = () => 'person-indoors';
-  indoor = { surface, light };
-  return surface;
 }

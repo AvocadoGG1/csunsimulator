@@ -1,6 +1,5 @@
 /** Boards, scooter and bicycle that people ride. +Z is forward and y = 0 is the ground. */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getVehicleMaterialLibrary } from '../engine/vehicleMaterials';
 
 export interface Prop {
@@ -96,7 +95,7 @@ export function buildSkateboard(): Prop {
     group.add(kick);
   }
 
-  // UCSD Navy & Gold graphic ply on deck underside
+  // CSUN red graphic ply on deck underside
   const bottomGraphic = new THREE.Mesh(
     own(new THREE.BoxGeometry(0.215, 0.005, 0.52)),
     deckBottomMat
@@ -329,85 +328,4 @@ export function buildScooter(): Prop {
   rearWheel.add(rearHub);
   group.add(rearWheel);
   return { group, wheels: [frontWheel, rearWheel], wheelRadius: 0.11, dispose };
-}
-
-/** Tube between two points, for bicycle frames. */
-function tube(a: [number, number, number], b: [number, number, number], radius: number): THREE.BufferGeometry {
-  const from = new THREE.Vector3(...a), along = new THREE.Vector3(...b).sub(from);
-  const geometry = new THREE.CylinderGeometry(radius, radius, along.length(), 7);
-  geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.clone().normalize()));
-  return geometry.translate(from.x + along.x / 2, from.y + along.y / 2, from.z + along.z / 2);
-}
-
-export const BIKE = { saddle: 0.9, crank: [0.3, -0.06] as const, crankLength: 0.165, grip: [0.2, 0.98, 0.4] as const, wheel: 0.345 };
-
-/** City bicycle sized to its rider's pose: saddle, cranks and grips sit where the hands and feet go. */
-export function buildBicycle(colour: number): Prop & { crank: THREE.Object3D } {
-  const { own, dispose } = makeOwner();
-  const group = new THREE.Group();
-  const paint = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25 }));
-  const tinted = (geometry: THREE.BufferGeometry, hex: number): THREE.BufferGeometry => {
-    const c = new THREE.Color(hex), n = geometry.getAttribute('position').count;
-    const colours = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) colours.set([c.r, c.g, c.b], i * 3);
-    geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-    return geometry;
-  };
-  const mesh = (parts: THREE.BufferGeometry[]): THREE.Mesh => {
-    const m = new THREE.Mesh(own(mergeGeometries(parts)), paint);
-    for (const part of parts) part.dispose();
-    m.castShadow = true;
-    return m;
-  };
-  const dark = 0x15171a, steel = 0xaab2ba, r = BIKE.wheel;
-  const [by, bz] = BIKE.crank, [, gy, gz] = BIKE.grip;
-  group.add(mesh([
-    tinted(tube([0, by, bz], [0, 0.78, -0.19], 0.018), colour), tinted(tube([0, 0.72, -0.18], [0, 0.78, 0.34], 0.017), colour),
-    tinted(tube([0, by, bz], [0, 0.7, 0.36], 0.02), colour), tinted(tube([0, 0.62, 0.38], [0, 0.88, 0.33], 0.02), colour),
-    ...[-0.055, 0.055].flatMap((x) => [
-      tinted(tube([x, by, bz], [x, r, -0.52], 0.01), colour), tinted(tube([x * 0.4, 0.74, -0.18], [x, r, -0.52], 0.009), colour),
-      tinted(tube([x, 0.64, 0.385], [x, r, 0.52], 0.012), colour),
-    ]),
-    tinted(tube([0, 0.78, -0.19], [0, BIKE.saddle - 0.04, -0.21], 0.013), steel),
-    tinted(tube([0, 0.88, 0.33], [0, gy, gz - 0.02], 0.014), steel), tinted(tube([-0.26, gy, gz], [0.26, gy, gz], 0.012), steel),
-    ...[-0.21, 0.21].map((x) => tinted(tube([x - 0.05, gy, gz], [x + 0.05, gy, gz], 0.018), dark)),
-    tinted(new THREE.BoxGeometry(0.15, 0.05, 0.14).translate(0, BIKE.saddle - 0.02, -0.28), dark),
-    tinted(new THREE.BoxGeometry(0.05, 0.045, 0.2).translate(0, BIKE.saddle - 0.02, -0.14), dark),
-  ]));
-  const spokes = Array.from({ length: 6 }, (_, i) => tinted(new THREE.CylinderGeometry(0.003, 0.003, r * 1.86, 3).rotateX((i / 6) * Math.PI), steel));
-  const wheelGeometry = [tinted(new THREE.TorusGeometry(r - 0.02, 0.021, 6, 26).rotateY(Math.PI / 2), dark),
-    tinted(new THREE.TorusGeometry(r - 0.045, 0.012, 5, 26).rotateY(Math.PI / 2), steel),
-    tinted(new THREE.CylinderGeometry(0.025, 0.025, 0.1, 8).rotateZ(Math.PI / 2), steel), ...spokes];
-  const front = mesh(wheelGeometry);
-  front.position.set(0, r, 0.52);
-  const back = new THREE.Mesh(front.geometry, paint);
-  back.castShadow = true;
-  back.position.set(0, r, -0.52);
-  const crank = mesh([
-    tinted(new THREE.CylinderGeometry(0.09, 0.09, 0.012, 14).rotateZ(Math.PI / 2).translate(-0.06, 0, 0), dark),
-    ...[1, -1].flatMap((s) => [
-      tinted(new THREE.BoxGeometry(0.018, BIKE.crankLength, 0.026).translate(s * 0.08, (-s * BIKE.crankLength) / 2, 0), steel),
-      tinted(new THREE.BoxGeometry(0.09, 0.02, 0.07).translate(s * 0.125, -s * BIKE.crankLength, 0), dark),
-    ]),
-  ]);
-  crank.position.set(0, by, bz);
-  group.add(front, back, crank);
-  return { group, wheels: [front, back], wheelRadius: r, crank, dispose };
-}
-
-/** An open laptop. The origin is the middle of its base, with the screen on the far side. */
-export function buildLaptop(): Prop {
-  const { own, dispose } = makeOwner();
-  const group = new THREE.Group();
-  const shell = own(new THREE.MeshStandardMaterial({ color: 0x9a9da2, roughness: 0.45, metalness: 0.4 }));
-  const screen = own(new THREE.MeshStandardMaterial({ color: 0x20242c, emissive: 0x6f8aa8, emissiveIntensity: 0.35, roughness: 0.3 }));
-  const base = new THREE.Mesh(own(new THREE.BoxGeometry(0.31, 0.014, 0.21)), shell);
-  const lid = new THREE.Mesh(own(new THREE.BoxGeometry(0.31, 0.2, 0.008).translate(0, 0.1, 0)), shell);
-  lid.position.set(0, 0.005, 0.105);
-  lid.rotation.x = 0.3;
-  const face = new THREE.Mesh(own(new THREE.PlaneGeometry(0.29, 0.18).rotateY(Math.PI).translate(0, 0.1, -0.006)), screen);
-  lid.add(face);
-  base.castShadow = lid.castShadow = true;
-  group.add(base, lid);
-  return { group, wheels: [], wheelRadius: 1, dispose };
 }

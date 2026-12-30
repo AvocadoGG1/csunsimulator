@@ -4,7 +4,7 @@
  * footholds rather than on the ground under the body.
  *
  * Timing and joint ranges follow published gait data: Winter and Perry for walking, Novacheck for running, Riener and
- * Protopapadaki for stairs. `scripts/gait_bench.mjs` prints the result beside those norms.
+ * Protopapadaki for stairs.
  */
 import type { Frame, Side } from './body';
 import { SIDES } from './body';
@@ -235,12 +235,6 @@ export class Gait {
     this.dip = clamp(this.dip + this.dipSpeed * dt, -0.02, 0.32);
     this.ride(dt, p);
     this.solve(p, dt);
-  }
-
-  /** Share of the usual speed people keep on this ground: about half on stairs, a little less on a slope. */
-  ease(running: boolean): number {
-    const slope = 1 - clamp(this.grade > 0 ? this.grade * 0.85 : -this.grade * 0.35, 0, 0.4);
-    return lerp(slope, running ? 0.4 : 0.47, this.stairs);
   }
 
   /** Step length and the share of the cycle a foot spends on the ground, from speed, leg length and the ground. */
