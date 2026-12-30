@@ -5,7 +5,7 @@ import { Person } from '../people/person';
 import { buildScooter, buildSkateboard } from '../people/props';
 import { clamp, damp, wrapAngle } from '../people/quat';
 import { Rider } from '../people/riding';
-import { solids } from '../world/solids';
+import { HEAD, solids } from '../world/solids';
 import { world } from '../world/campus';
 import type { Input } from './input';
 
@@ -41,7 +41,7 @@ export class Player {
   }
   teleport(x: number, z: number, y?: number, yaw = this.yaw): void {
     const at = y === undefined ? solids.open(x, z) : { x, z };
-    this.position.set(at.x, y ?? solids.floor(at.x, at.z, -1e3), at.z);
+    this.position.set(at.x, y ?? solids.stand(at.x, at.z), at.z);
     this.velocity.set(0, 0, 0); this.yaw = yaw; this.grounded = y === undefined;
     this.person.update(0.016, this.position.x, this.position.y, this.position.z, yaw, () => this.position.y);
     this.person.reset();
@@ -73,11 +73,22 @@ export class Player {
     for (let i = 0; i < n; i++) {
       const ax = p.x, az = p.z, at = { x: ax + v.x * dt / n, z: az + v.z * dt / n };
       bump(at);
-      if (solids.push(at, p.y, RADIUS)) { const k = n / dt; v.x += ((at.x - ax) * k - v.x) * 0.6; v.z += ((at.z - az) * k - v.z) * 0.6; }
+      if (solids.push(at, p.y, RADIUS) && dt > 0) {
+        // A wall takes speed away and never adds any.
+        const k = n / dt, most = Math.hypot(v.x, v.z);
+        v.x += ((at.x - ax) * k - v.x) * 0.6; v.z += ((at.z - az) * k - v.z) * 0.6;
+        const over = Math.hypot(v.x, v.z) / most;
+        if (over > 1) { v.x /= over; v.z /= over; }
+      }
+      // Nobody walks to where the ceiling comes down to the head, but anyone under one may walk out.
+      const room = solids.headroom(at.x, at.z, p.y);
+      if (room < 0 && room < solids.headroom(ax, az, p.y)) { at.x = ax; at.z = az; v.x = v.z = 0; }
       p.x = clamp(at.x, world.x0 + 12, world.x1 - 12); p.z = clamp(at.z, world.z0 + 12, world.z1 - 12);
     }
     const floor = solids.floor(p.x, p.z, p.y);
+    const under = Math.max(p.y, solids.ceiling(p.x, p.z, p.y) - HEAD);
     p.y = Math.min(p.y + v.y * dt, 420);
+    if (p.y > under) { p.y = under; v.y = Math.min(0, v.y); }
     if (p.y <= floor || (this.grounded && v.y <= 0 && p.y - floor < 0.42)) {
       // Feet glide over the edge of a step.
       p.y = p.y < floor ? Math.max(p.y, damp(p.y, floor, 22, dt), floor - 0.3) : jet && v.y > 0 ? p.y : damp(p.y, floor, 22, dt);

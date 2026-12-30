@@ -301,6 +301,7 @@ export function buildArchitecture(): THREE.Group {
     const ly = groundAt(96, 149);
     s.paint(0xb3745b).box(92.5, ly - 0.2, 146.4, 0.55, 3.1, 3.2);
     for (let k = 0; k < 6; k++) s.paint(k % 2 ? 0xc28a6e : 0xb87e62).box(98.5, ly - 0.15 + k * 0.16, 149.2 - k * 0.42, 11.5, 0.18, 0.45);
+    solids.add([[92.75, 146.875, 104.25, 146.875, 104.25, 149.425, 92.75, 149.425]], ly - 1, ly + 0.83, (_x, z) => ly + 0.03 + (149.425 - z) / 2.55 * 0.8);
     metal.paint(0x2d3034);
     for (const rx of [93.2, 96.5, 100.5, 104.0]) {
       const a = new THREE.Vector3(rx, ly + 0.9, 149.4), b = new THREE.Vector3(rx, ly + 1.85, 146.9), d = b.clone().sub(a);
@@ -353,6 +354,8 @@ export function buildArchitecture(): THREE.Group {
     {
       const sx = 247, sz = -88, y = groundAt(sx, sz);
       for (let k = 0; k < 16; k++) s.paint(k % 2 ? 0xdad7cf : 0xcfcac0).box(sx, y + k * 0.21, sz + 3.2 - k * 0.34, 4.4, 0.22, 0.36);
+      solids.add([[sx - 2.2, sz - 2.08, sx + 2.2, sz - 2.08, sx + 2.2, sz + 3.38, sx - 2.2, sz + 3.38]], y - 1, y + 3.37, (_x, z) => y + 0.22 + (sz + 3.38 - z) / 5.46 * 3.15);
+      solids.box(sx - 6.25, sz - 4.4, sx + 6.25, sz - 2.08, y + 3.3, y + 3.68);
       s.paint(0xe4e1d8).box(sx, y + 3.3, sz - 3.0, 12.5, 0.38, 2.8);
       metal.paint(0xd2d7db);
       for (const dx of [-2.15, 0, 2.15]) {

@@ -4,13 +4,21 @@ import { groundAt, inRings, ringBounds, type Ring } from './campus';
 interface Solid { rings: Ring[]; y0: number; y1: number; box: [number, number, number, number]; /** Height of a slope at a point. */ slope?: (x: number, z: number) => number; mark: number }
 interface Post { x: number; z: number; r: number; y1: number }
 
-const CELL = 12, STEP_UP = 0.55, HEAD = 1.75;
+/** Height a body needs. */
+export const HEAD = 1.75;
+const CELL = 12, STEP_UP = 0.55;
+/** A flight of steps is climbed even when a slow frame takes a whole metre of it at once. */
+const FLIGHT_UP = 1;
+/** Someone put down on the map can walk at least this far, in cells of half a metre. */
+const FAR = 60, STRIDE = 0.5;
 const key = (i: number, j: number): number => (i + 4096) * 8192 + j + 4096;
 
 class Solids {
   private readonly walls = new Map<number, Solid[]>();
   private readonly posts = new Map<number, Post[]>();
   private mark = 0;
+  /** Cells of closed courtyards found so far. */
+  private readonly shut = new Set<number>();
 
   private each(box: [number, number, number, number], visit: (k: number) => void): void {
     for (let i = Math.floor(box[0] / CELL); i <= Math.floor(box[2] / CELL); i++) for (let j = Math.floor(box[1] / CELL); j <= Math.floor(box[3] / CELL); j++) visit(key(i, j));
@@ -36,10 +44,24 @@ class Solids {
     for (const s of this.walls.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
       if (x < s.box[0] || x > s.box[2] || z < s.box[1] || z > s.box[3]) continue;
       const top = s.slope ? s.slope(x, z) : s.y1;
-      if (top > best && top <= y + STEP_UP && inRings(x, z, s.rings)) best = top;
+      if (top > best && top <= y + (s.slope ? FLIGHT_UP : STEP_UP) && inRings(x, z, s.rings)) best = top;
     }
     return best;
   }
+  /** Where someone arriving from nowhere stands: on the ground, or on the steps that cover it. */
+  stand(x: number, z: number): number {
+    let best = groundAt(x, z);
+    for (const s of this.walls.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) if (s.slope && inRings(x, z, s.rings)) best = Math.max(best, s.slope(x, z));
+    return best;
+  }
+  /** The lowest underside over a point, for feet at `y`. */
+  ceiling(x: number, z: number, y: number): number {
+    let best = Infinity;
+    for (const s of this.walls.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) if (!s.slope && s.y0 > y + STEP_UP && s.y0 < best && inRings(x, z, s.rings)) best = s.y0;
+    return best;
+  }
+  /** Height left over the head at a point, below zero where a body does not fit. */
+  headroom(x: number, z: number, y: number): number { return this.ceiling(x, z, y) - HEAD - Math.max(y, this.floor(x, z, y)); }
 
   /** Moves a body of radius `r` out of whatever it has walked into. */
   push(at: { x: number; z: number }, y: number, r: number): boolean {
@@ -49,10 +71,12 @@ class Solids {
       this.mark++;
       const i0 = Math.floor((at.x - r) / CELL), i1 = Math.floor((at.x + r) / CELL), j0 = Math.floor((at.z - r) / CELL), j1 = Math.floor((at.z + r) / CELL);
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const s of this.walls.get(key(i, j)) ?? []) {
-        if (s.mark === this.mark || s.slope) continue;
+        if (s.mark === this.mark) continue;
         s.mark = this.mark;
-        if (s.y1 <= y + STEP_UP || s.y0 >= y + HEAD || at.x < s.box[0] - r || at.x > s.box[2] + r || at.z < s.box[1] - r || at.z > s.box[3] + r) continue;
+        if ((s.slope ? s.slope(at.x, at.z) - FLIGHT_UP : s.y1 - STEP_UP) <= y || s.y0 >= y + HEAD || at.x < s.box[0] - r || at.x > s.box[2] + r || at.z < s.box[1] - r || at.z > s.box[3] + r) continue;
         const within = inRings(at.x, at.z, s.rings);
+        // What hangs overhead stops a head, not a walk: see `ceiling`.
+        if (within && s.y0 > y + STEP_UP) continue;
         let best = within ? 1e9 : r, nx = 0, nz = 0;
         for (const ring of s.rings) for (let a = 0, b = ring.length - 2; a < ring.length; b = a, a += 2) {
           const ex = ring[a] - ring[b], ez = ring[a + 1] - ring[b + 1], l = ex * ex + ez * ez || 1;
@@ -74,11 +98,33 @@ class Solids {
     return hit;
   }
 
-  /** The nearest spot with elbow room, so nobody arrives inside a wall. */
+  /** Whether a body can be at a point, walking or at the top of a jump. */
+  private free(x: number, z: number): boolean {
+    const y = this.stand(x, z);
+    return this.headroom(x, z, y) >= 0 && (!this.push({ x, z }, y, 0.3) || !this.push({ x, z }, y + 1, 0.3));
+  }
+  /** Whether there is a way out of a spot on foot, rather than the walls of a courtyard all round. */
+  private leads(x: number, z: number): boolean {
+    const i0 = Math.round(x / STRIDE), j0 = Math.round(z / STRIDE), seen = new Set([key(i0, j0)]), inside = [key(i0, j0)], next = [i0, j0];
+    if (this.shut.has(key(i0, j0))) return false;
+    while (next.length) {
+      const j = next.pop()!, i = next.pop()!;
+      if (Math.hypot(i - i0, j - j0) > FAR) return true;
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+        const k = key(a, b);
+        if (!seen.has(k)) { seen.add(k); if (this.free(a * STRIDE, b * STRIDE)) { next.push(a, b); inside.push(k); } }
+      }
+    }
+    for (const k of inside) this.shut.add(k);
+    return false;
+  }
+
+  /** The nearest spot with elbow room and a way out, so nobody arrives inside a wall or a closed courtyard. */
   open(x: number, z: number, room = 1.1): { x: number; z: number } {
-    for (let k = 0; k < 900; k++) {
+    // The largest buildings need a search of 60 m.
+    for (let k = 0; k < 2500; k++) {
       const a = k * 2.4, d = Math.sqrt(k) * 1.5, at = { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d };
-      if (!this.push({ ...at }, groundAt(at.x, at.z), room)) return at;
+      if (!this.push({ ...at }, this.stand(at.x, at.z), room) && this.headroom(at.x, at.z, this.stand(at.x, at.z)) >= 0 && this.leads(at.x, at.z)) return at;
     }
     return { x, z };
   }
@@ -96,4 +142,5 @@ class Solids {
     return far;
   }
 }
+
 export const solids = new Solids();
