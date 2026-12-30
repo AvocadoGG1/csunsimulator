@@ -78,14 +78,29 @@ export class Ui {
   private go(p: Place): void { this.toggle(null); const [x, z] = p.drop ?? [p.x, p.z + Math.min(8, p.r * 0.6)]; this.hooks.travel(x, z, p); }
   private wireMap(): void {
     const box = this.map.querySelector<HTMLElement>('.plan')!;
-    let from: [number, number] | null = null, moved = 0;
-    box.addEventListener('pointerdown', (e) => { from = [e.clientX, e.clientY]; moved = 0; box.setPointerCapture(e.pointerId); });
-    box.addEventListener('pointermove', (e) => { if (!from) return; const s = this.zoomed(); this.view.x -= (e.clientX - from[0]) / s; this.view.z -= (e.clientY - from[1]) / s; moved += Math.abs(e.clientX - from[0]) + Math.abs(e.clientY - from[1]); from = [e.clientX, e.clientY]; this.drawMap(); });
-    box.addEventListener('pointerup', (e) => {
-      if (from && moved < 6) { const r = box.getBoundingClientRect(), s = this.zoomed(), x = this.view.x + (e.clientX - r.left - r.width / 2) / s, z = this.view.z + (e.clientY - r.top - r.height / 2) / s; if (x > world.x0 + 15 && x < world.x1 - 15 && z > world.z0 + 15 && z < world.z1 - 15) { this.toggle(null); this.hooks.travel(x, z); } }
-      from = null;
+    // Where each finger is, or the mouse while its button is down.
+    const fingers = new Map<number, [number, number]>();
+    let moved = 0;
+    const middle = (): { x: number; y: number; apart: number } => { const [a, b = a] = [...fingers.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, apart: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
+    const zoom = (by: number): void => { this.view.k = Math.max(0.45, Math.min(5, this.view.k * by)); };
+    box.addEventListener('pointerdown', (e) => { if (e.isPrimary) fingers.clear(); if (fingers.size > 1) return; moved = fingers.size ? Infinity : 0; fingers.set(e.pointerId, [e.clientX, e.clientY]); box.setPointerCapture(e.pointerId); });
+    box.addEventListener('pointermove', (e) => {
+      if (!fingers.has(e.pointerId)) return;
+      const was = middle();
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      const now = middle(), r = box.getBoundingClientRect(), before = this.zoomed(), x = now.x - r.left - r.width / 2, z = now.y - r.top - r.height / 2;
+      if (fingers.size > 1) zoom(now.apart / Math.max(1, was.apart));
+      // The spot between the fingers stays between them.
+      const s = this.zoomed();
+      this.view.x += (x - now.x + was.x) / before - x / s; this.view.z += (z - now.y + was.y) / before - z / s;
+      moved += Math.abs(now.x - was.x) + Math.abs(now.y - was.y);
+      this.drawMap();
     });
-    box.addEventListener('wheel', (e) => { e.preventDefault(); this.view.k = Math.max(0.45, Math.min(5, this.view.k * 1.15 ** -Math.sign(e.deltaY))); this.drawMap(); }, { passive: false });
+    box.addEventListener('pointerup', (e) => {
+      if (fingers.delete(e.pointerId) && moved < 6) { const r = box.getBoundingClientRect(), s = this.zoomed(), x = this.view.x + (e.clientX - r.left - r.width / 2) / s, z = this.view.z + (e.clientY - r.top - r.height / 2) / s; if (x > world.x0 + 15 && x < world.x1 - 15 && z > world.z0 + 15 && z < world.z1 - 15) { this.toggle(null); this.hooks.travel(x, z); } }
+    });
+    box.addEventListener('pointercancel', (e) => fingers.delete(e.pointerId));
+    box.addEventListener('wheel', (e) => { e.preventDefault(); zoom(1.15 ** -Math.sign(e.deltaY)); this.drawMap(); }, { passive: false });
     addEventListener('resize', () => { if (this.open === 'map') this.drawMap(); });
   }
   private zoomed(): number { return this.map.querySelector('.plan')!.clientHeight / 800 * this.view.k; }

@@ -16,9 +16,10 @@ export class Input {
       if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && this.playing) e.preventDefault();
       if (!e.repeat && !e.ctrlKey && !e.metaKey) this.onKey(e.code);
-      this.down.add(e.code);
+      // A Mac does not tell when a key is let go while Cmd is down, so none is held then.
+      if (!e.metaKey) this.down.add(e.code);
     });
-    addEventListener('keyup', (e) => this.down.delete(e.code));
+    addEventListener('keyup', (e) => { if (e.key === 'Meta') this.down.clear(); else this.down.delete(e.code); });
     addEventListener('blur', () => this.down.clear());
     let dragging = -1, px = 0, py = 0;
     canvas.addEventListener('pointerdown', (e) => {
@@ -33,21 +34,21 @@ export class Input {
     });
     const drop = (e: PointerEvent): void => { if (e.pointerId === dragging) dragging = -1; };
     addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
-    canvas.addEventListener('wheel', (e) => { this.zoom += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
+    canvas.addEventListener('wheel', (e) => { if (this.playing) this.zoom += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
     if (handheld) this.touch();
   }
 
   private touch(): void {
     const pad = document.createElement('div'); pad.id = 'stick'; pad.innerHTML = '<i></i>';
     const keys = document.createElement('div'); keys.id = 'touch';
-    keys.innerHTML = '<button data-k="KeyE">Talk</button><button data-k="KeyV">Ride</button><button data-k="KeyM">Map</button><button data-h="down">Down</button><button data-h="up">Jump</button>';
+    keys.innerHTML = '<button data-k="KeyE">Talk</button><button data-k="KeyV">Ride</button><button data-k="KeyM">Map</button><button data-k="KeyH">Help</button><button data-h="down">Down</button><button data-h="up">Jump</button>';
     document.body.append(pad, keys);
     const knob = pad.firstElementChild as HTMLElement;
     let id = -1;
     const move = (e: PointerEvent): void => { const r = pad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1, l = Math.max(1, Math.hypot(x, y)); this.stick.x = x / l; this.stick.y = -y / l; knob.style.transform = `translate(${x / l * 38}px, ${y / l * 38}px)`; };
-    pad.addEventListener('pointerdown', (e) => { id = e.pointerId; pad.setPointerCapture(id); move(e); });
+    pad.addEventListener('pointerdown', (e) => { if (id >= 0) return; id = e.pointerId; pad.setPointerCapture(id); move(e); });
     pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
-    const end = (): void => { id = -1; this.stick.x = this.stick.y = 0; knob.style.transform = ''; };
+    const end = (e: PointerEvent): void => { if (e.pointerId !== id) return; id = -1; this.stick.x = this.stick.y = 0; knob.style.transform = ''; };
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
     for (const b of keys.querySelectorAll('button')) {
       if (b.dataset.k) b.addEventListener('click', () => this.onKey(b.dataset.k!));
