@@ -24,7 +24,10 @@ export class Ui {
   private plan!: HTMLCanvasElement;
   private readonly found = new Set<string>(this.saved());
   private readonly zones: { name: string; ring: number[] }[] = [];
-  private sayFor = 0; private stampTimer = 0; private hour = 0;
+  private sayFor = 0; private hour = 0;
+  /** Stamps still to be shown, and the seconds left for the one on screen. Two places can be reached in the same moment, and each has something to read. */
+  private cardFor = 0;
+  private readonly cards: { place: Place; count: number }[] = [];
   private view = { x: 110, z: -120, k: 1 };
   private readonly me = { x: 0, z: 0, yaw: 0 };
   open: 'map' | 'help' | null = null;
@@ -137,6 +140,8 @@ export class Ui {
     prompt.style.display = someone && this.sayFor <= 0 && !handheld ? 'block' : 'none';
     if (someone && !prompt.firstChild) prompt.innerHTML = '<kbd>E</kbd> Talk';
     if (near && !this.found.has(near.id) && y < 90) this.stamp(near);
+    this.cardFor -= dt;
+    if (this.cardFor <= (this.cards.length ? 4 : 0)) { const next = this.cards.shift(); if (next) { this.card(next); this.cardFor = 8.5; } else this.hud.querySelector('#stamp')!.classList.remove('on'); }
     const c = this.hud.querySelector<HTMLCanvasElement>('#mini')!.getContext('2d')!, k = 1.15;
     c.save(); c.clearRect(0, 0, 352, 352); c.translate(176, 176); c.rotate(view); c.scale(k * 2 / SCALE, k * 2 / SCALE); c.drawImage(this.plan, -(x - world.x0) * SCALE, -(z - world.z0) * SCALE);
     for (const p of PLACES) { c.beginPath(); c.arc((p.x - x) * SCALE, (p.z - z) * SCALE, 6.5, 0, 7); c.fillStyle = this.found.has(p.id) ? '#c8102e' : '#fff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#c8102e'; c.stroke(); }
@@ -148,11 +153,15 @@ export class Ui {
     return best;
   }
   private stamp(p: Place): void {
+    // Another tab may have stamped places since this one was opened.
+    for (const id of this.saved()) this.found.add(id);
     this.found.add(p.id);
     try { localStorage.setItem(KEY, JSON.stringify([...this.found])); } catch { /* Kept until the page closes. */ }
+    this.cards.push({ place: p, count: this.found.size });
+  }
+  private card({ place: p, count }: { place: Place; count: number }): void {
     const s = this.hud.querySelector<HTMLElement>('#stamp')!, b = document.createElement('b'), n = document.createElement('div'), c = document.createElement('span');
-    b.textContent = p.name; n.textContent = p.note; c.textContent = this.found.size === PLACES.length ? 'Every place found. You know this campus.' : `Stamped: ${this.found.size} of ${PLACES.length}`;
+    b.textContent = p.name; n.textContent = p.note; c.textContent = count === PLACES.length ? 'Every place found. You know this campus.' : `Stamped: ${count} of ${PLACES.length}`;
     s.replaceChildren(b, n, c); s.classList.add('on');
-    clearTimeout(this.stampTimer); this.stampTimer = window.setTimeout(() => s.classList.remove('on'), 8500);
   }
 }

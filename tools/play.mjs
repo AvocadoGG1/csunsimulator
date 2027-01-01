@@ -42,6 +42,11 @@ try {
   check('E talks', await page.evaluate(() => sim.crowd.walkers.some((w) => w.talking > 0)));
   await page.evaluate(() => { const p = [137.5, -36]; sim.player.teleport(...p); sim.follow.snap(); }); await wait(1200); await snap('p_stamp');
   const stamps = await page.evaluate(() => localStorage.getItem('csun_passport')); check('passport stamps the statue and library', /statue/.test(stamps) && /library/.test(stamps), stamps);
+  // Two tabs share one passport, and two places side by side both show their card.
+  await page.evaluate(() => { localStorage.setItem('csun_passport', JSON.stringify([...JSON.parse(localStorage.getItem('csun_passport')), 'housing'])); window.cards = []; new MutationObserver(() => { const b = document.querySelector('#stamp b').textContent; if (cards.at(-1)?.[0] !== b) cards.push([b, performance.now()]); }).observe(document.querySelector('#stamp'), { childList: true }); });
+  await page.evaluate(async () => sim.ui.go((await import('/src/world/places.ts')).PLACES.find((p) => p.id === 'quake'))); await page.waitForFunction(() => cards.at(-1)?.[0] === 'Epicenter (not)', { timeout: 30000 }).catch(() => {});
+  const kept = await page.evaluate(() => localStorage.getItem('csun_passport')); check('a stamp from another tab is kept', /housing/.test(kept) && /quake/.test(kept) && /epicenter/.test(kept), kept);
+  const cards = await page.evaluate(() => cards), card = cards.findIndex(([name]) => name === 'Earthquake Garden'), read = card < 0 || !cards[card + 1] ? 0 : cards[card + 1][1] - cards[card][1]; check('the card of the Earthquake Garden stays long enough to read', read > 3000, `${read.toFixed(0)} ms`);
   const fps = await page.evaluate(async () => { let n = 0; const t = performance.now(); while (performance.now() - t < 2000) { await new Promise(requestAnimationFrame); n++; } return n / 2; }); console.log('fps', fps);
 } finally { await close(); }
 console.log(bad ? `${bad} checks failed` : 'all checks passed'); process.exitCode = bad ? 1 : 0;
