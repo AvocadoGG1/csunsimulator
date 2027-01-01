@@ -1,6 +1,8 @@
 /** Plays the game with real key presses and checks what happens: node tools/play.mjs [folder for pictures]. */
 import { openGame } from './browser.mjs';
-const out = process.argv[2], { page, close } = await openGame();
+const out = process.argv[2];
+// The window takes its final size while the campus is still loading, as when a phone is turned.
+const { page, close } = await openGame({ width: 600, height: 720 }, '', async (page) => { await page.waitForSelector('#start'); await page.setViewport({ width: 1280, height: 720 }); });
 let bad = 0;
 const check = (name, ok, detail = '') => { console.log(ok ? 'ok  ' : 'FAIL', name, detail); if (!ok) bad++; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -9,6 +11,7 @@ const hold = async (keys, ms) => { for (const k of keys) await page.keyboard.dow
 const snap = (n) => out ? page.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 85 }) : null;
 const go = (x, z, yaw = 0) => page.evaluate((x, z, yaw) => { sim.player.teleport(x, z); sim.follow.yaw = yaw; sim.follow.pitch = 0.12; sim.follow.snap(); }, x, z, yaw);
 try {
+  const shape = await page.evaluate(() => [sim.follow.camera.aspect, innerWidth / innerHeight]); check('a window resized while loading is not stretched', Math.abs(shape[0] - shape[1]) < 0.01, shape.map((v) => v.toFixed(2)).join(' for '));
   await snap('p_start');
   await page.evaluate(() => [...document.querySelectorAll('#start button')].at(0).click());
   await wait(1500); await snap('p_play');

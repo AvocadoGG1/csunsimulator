@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
-export async function openGame(viewport = { width: 1280, height: 720 }, query = '') {
+/** `loading` runs as soon as the page is there, while the campus is still being built. */
+export async function openGame(viewport = { width: 1280, height: 720 }, query = '', loading = async () => {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'csun-shots-'));
   // Extensions stay on: site blockers close a browser that runs without them.
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, ignoreDefaultArgs: ['--disable-extensions'], userDataDir: profile, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio'], defaultViewport: viewport });
@@ -16,6 +17,7 @@ export async function openGame(viewport = { width: 1280, height: 720 }, query = 
     page.on('pageerror', (e) => note(`page error: ${e.stack ?? e.message}`));
     page.on('requestfailed', (r) => note(`failed: ${r.url()}`));
     await page.goto((process.env.URL ?? 'http://localhost:5173/') + query);
+    await loading(page);
     await page.waitForFunction('window.sim', { timeout: 60000 });
     console.log('loaded in', Date.now() - start, 'ms');
     return { page, close };

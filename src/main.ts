@@ -44,6 +44,9 @@ const ui = new Ui({
   pause: (open) => { input.playing = playing && !open; input.down.clear(); },
 });
 
+// A phone may be turned while the campus is still loading.
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
 async function begin(): Promise<void> {
   // Draws nothing yet, but builds the shaders of the smoothing and the glow while the files arrive.
   renderer.render(0);
@@ -119,7 +122,6 @@ async function begin(): Promise<void> {
     else if (/^Digit[1-4]$/.test(code)) player.ride(MODES[+code[5] - 1]);
     else if (code === 'KeyE') { const w = crowd.nearest(player.position); if (w) ui.say(crowd.talk(w)); }
   };
-  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
   // Everything stands where the first picture shows it. What the steps above did not ask for is asked for now.
   // That picture also sends the campus to the graphics card. It should not fall on the first steps of the player.
   const dt = advance(performance.now());
