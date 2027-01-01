@@ -77,7 +77,7 @@ check('the back of the stair is solid', p.z < -17.5 && p.y < 1, `z ${p.z.toFixed
 player.teleport(247, -82); play(2.9, { moveY: 1 }); check('climbs to the balcony of Plaza del Sol', p.y - groundAt(247, -88) > 3.4, `${(p.y - groundAt(247, -88)).toFixed(2)} m up`);
 player.teleport(98.5, 151); play(1.2, { moveY: 1 }); check('climbs the steps of Live Oak Hall', p.y - groundAt(96, 149) > 0.6, `${(p.y - groundAt(96, 149)).toFixed(2)} m up`);
 player.teleport(0, 30);
-check('frames of no length', play(0.5, { moveY: 1, fast: true }).sane && (() => { player.teleport(3, -44, 5.2); play(1, { moveY: 1 }); for (let i = 0; i < 5; i++) player.update(0, { moveX: 0, moveY: 1, fast: true, up: false, sink: false }, 0, () => {}); return [...p.toArray(), ...v.toArray()].every(Number.isFinite); })());
+check('frames of no length', play(0.5, { moveY: 1, fast: true }).sane && (() => { let sane = true, touched = 0; for (let z = -44.6; z > -45.4; z -= 0.1) { player.teleport(3, z, 5.2); if (solids.push({ x: 3, z }, 5.2, 0.34)) touched++; player.update(0, { moveX: 0, moveY: 1, fast: true, up: false, sink: false }, 0, () => {}); sane &&= [...p.toArray(), ...v.toArray()].every(Number.isFinite); } return sane && touched > 2; })());
 let seed = 7; const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647, wild = { step: 0, speed: 0, sane: true };
 for (let n = 0; n < 60; n++) {
   player.teleport(chance() * 800 - 280, chance() * 800 - 420); let a = 0, up = true, next = 0;
