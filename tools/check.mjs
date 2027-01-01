@@ -2,7 +2,7 @@
 import { buildWorld } from './world.mjs';
 
 const { load, campus: { campus, groundAt, inRings, world }, solids, close } = await buildWorld();
-const { Player } = await load('game/player'), { Crowd } = await load('game/crowd'), { PLACES } = await load('world/places'), { ducks, ROCKS, updateGrounds } = await load('world/grounds'), { setQuality, QUALITY } = await load('engine/quality');
+const { Player } = await load('game/player'), { Crowd } = await load('game/crowd'), { PLACES } = await load('world/places'), { Traffic } = await load('world/cars'), { ducks, ROCKS, updateGrounds } = await load('world/grounds'), { setQuality, QUALITY } = await load('engine/quality');
 let bad = 0;
 const check = (name, ok, detail = '') => { console.log(ok ? 'ok  ' : 'FAIL', name, detail); if (!ok) bad++; };
 const player = new Player(), { position: p, velocity: v } = player;
@@ -85,6 +85,17 @@ for (let n = 0; n < 60; n++) {
   wild.step = Math.max(wild.step, m.step); wild.speed = Math.max(wild.speed, m.speed); wild.sane &&= m.sane;
 }
 check('60 wild flights stay below full speed', wild.sane && wild.speed <= 20.01 && wild.step < 1.5, `step ${wild.step.toFixed(2)} m, ${wild.speed.toFixed(1)} m/s`);
+
+// Cars push whoever stands in their way, and nobody who flies above them.
+{
+  const traffic = new Traffic(); p.set(0, 500, 0); for (let i = 0; i < 120; i++) traffic.update(1 / 60, p);
+  const car = traffic.cars.find((c) => c.v > 5), moved = (mode, up) => {
+    player.ride(mode); player.teleport(car.x + 0.3, car.z + 0.3, groundAt(car.x, car.z) + up); const { x, z } = p;
+    player.update(1 / 60, { moveX: 0, moveY: 0, fast: false, up: false, sink: false }, 0, (at, y) => traffic.bump(at, y)); return Math.hypot(p.x - x, p.z - z);
+  };
+  const high = moved('jetpack', 60), low = moved('foot', 0);
+  check('a car pushes people on the street, not a jetpack 60 m up', high < 0.01 && low > 0.3, `${high.toFixed(2)} m up there, ${low.toFixed(2)} m on the street`);
+}
 
 // Ducks.
 const pond = campus.areas.find((a) => a.name === 'Duck Pond').rings;

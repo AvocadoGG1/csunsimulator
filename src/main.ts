@@ -84,7 +84,7 @@ async function begin(): Promise<void> {
     last = now;
     if (!ui.open && playing) hour = (hour + dt / 120) % 24;
     waterTime.value += dt; updateSculptures(waterTime.value); updateGrounds(waterTime.value);
-    if (playing) player.update(dt, input, follow.yaw, (at) => traffic.bump(at));
+    if (playing) player.update(dt, input, follow.yaw, (at, y) => traffic.bump(at, y));
     else player.person.update(dt, player.position.x, player.position.y, player.position.z, player.yaw, groundAt);
     if (look) { camera.position.set(look[0], look[1], look[2]); camera.lookAt(look[3], look[4], look[5]); }
     else if (playing) follow.update(dt, input, player);

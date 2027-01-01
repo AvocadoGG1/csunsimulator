@@ -47,7 +47,7 @@ export class Player {
     this.person.reset();
   }
 
-  update(dt: number, input: Input, cameraYaw: number, bump: (at: { x: number; z: number }) => void): void {
+  update(dt: number, input: Input, cameraYaw: number, bump: (at: { x: number; z: number }, y: number) => void): void {
     const { position: p, velocity: v } = this;
     this.clock += dt;
     let mx = input.moveX, my = input.moveY;
@@ -72,7 +72,7 @@ export class Player {
     const n = Math.max(1, Math.ceil(speed * dt / 0.25));
     for (let i = 0; i < n; i++) {
       const ax = p.x, az = p.z, at = { x: ax + v.x * dt / n, z: az + v.z * dt / n };
-      bump(at);
+      bump(at, p.y);
       if (solids.push(at, p.y, RADIUS) && dt > 0) {
         // A wall takes speed away and never adds any.
         const k = n / dt, most = Math.hypot(v.x, v.z);

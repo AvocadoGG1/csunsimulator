@@ -85,6 +85,8 @@ export function buildParkedCars(): THREE.Group {
   return group;
 }
 
+/** Height of the tallest car. */
+const ROOF = 1.7;
 interface Link { p: number[]; at: number[]; length: number; one: boolean; lanes: number; w: number; next: number[]; back: number[]; speed: number }
 interface Car { link: number; way: 1 | -1; s: number; v: number; lane: number; pace: number; x: number; z: number; yaw: number; wait: number }
 /** Cars that follow the streets, keep their distance and stop for people. */
@@ -146,11 +148,11 @@ export class Traffic {
     });
     for (const mesh of this.meshes.flat()) mesh.instanceMatrix.needsUpdate = true;
   }
-  /** Pushes a walker out of a moving car. */
-  bump(at: { x: number; z: number }): void {
+  /** Pushes a walker with feet at `y` out of a moving car. Whoever flies over its roof is left alone. */
+  bump(at: { x: number; z: number }, y: number): void {
     for (const c of this.cars) {
       const dx = at.x - c.x, dz = at.z - c.z, s = Math.sin(c.yaw), k = Math.cos(c.yaw), f = dx * s + dz * k, o = dx * k - dz * s;
-      if (Math.abs(f) < 2.6 && Math.abs(o) < 1.25) { const by = (1.25 - Math.abs(o)) * (o < 0 ? -1 : 1); at.x += k * by; at.z -= s * by; }
+      if (Math.abs(f) < 2.6 && Math.abs(o) < 1.25 && y < groundAt(c.x, c.z) + ROOF) { const by = (1.25 - Math.abs(o)) * (o < 0 ? -1 : 1); at.x += k * by; at.z -= s * by; }
     }
   }
 }
