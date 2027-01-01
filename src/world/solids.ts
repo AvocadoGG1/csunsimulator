@@ -1,9 +1,11 @@
 /** What stops and carries people: walls with a foot and a top, posts, and slopes to walk up. */
-import { groundAt, inRings, ringBounds, type Ring } from './campus';
+import { groundAt, inRings, ringBounds, type Ring, world } from './campus';
 
 interface Solid { rings: Ring[]; y0: number; y1: number; box: [number, number, number, number]; /** Height of a slope at a point. */ slope?: (x: number, z: number) => number; mark: number }
 interface Post { x: number; z: number; r: number; y1: number }
 
+/** Nobody gets nearer to the edge of the world than this. */
+export const BORDER = 12;
 /** Height a body needs. */
 export const HEAD = 1.75;
 const CELL = 12, STEP_UP = 0.55;
@@ -98,8 +100,10 @@ class Solids {
     return hit;
   }
 
+  private reachable(x: number, z: number): boolean { return x >= world.x0 + BORDER && x <= world.x1 - BORDER && z >= world.z0 + BORDER && z <= world.z1 - BORDER; }
   /** Whether a body can be at a point, walking or at the top of a jump. */
   private free(x: number, z: number): boolean {
+    if (!this.reachable(x, z)) return false;
     const y = this.stand(x, z);
     return this.headroom(x, z, y) >= 0 && (!this.push({ x, z }, y, 0.3) || !this.push({ x, z }, y + 1, 0.3));
   }
@@ -124,7 +128,7 @@ class Solids {
     // The largest buildings need a search of 60 m.
     for (let k = 0; k < 2500; k++) {
       const a = k * 2.4, d = Math.sqrt(k) * 1.5, at = { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d };
-      if (!this.push({ ...at }, this.stand(at.x, at.z), room) && this.headroom(at.x, at.z, this.stand(at.x, at.z)) >= 0 && this.leads(at.x, at.z)) return at;
+      if (this.reachable(at.x, at.z) && !this.push({ ...at }, this.stand(at.x, at.z), room) && this.headroom(at.x, at.z, this.stand(at.x, at.z)) >= 0 && this.leads(at.x, at.z)) return at;
     }
     return { x, z };
   }

@@ -5,7 +5,7 @@ import { Person } from '../people/person';
 import { buildScooter, buildSkateboard } from '../people/props';
 import { clamp, damp, wrapAngle } from '../people/quat';
 import { Rider } from '../people/riding';
-import { HEAD, solids } from '../world/solids';
+import { BORDER, HEAD, solids } from '../world/solids';
 import { world } from '../world/campus';
 import type { Input } from './input';
 
@@ -83,7 +83,7 @@ export class Player {
       // Nobody walks to where the ceiling comes down to the head, but anyone under one may walk out.
       const room = solids.headroom(at.x, at.z, p.y);
       if (room < 0 && room < solids.headroom(ax, az, p.y)) { at.x = ax; at.z = az; v.x = v.z = 0; }
-      p.x = clamp(at.x, world.x0 + 12, world.x1 - 12); p.z = clamp(at.z, world.z0 + 12, world.z1 - 12);
+      p.x = clamp(at.x, world.x0 + BORDER, world.x1 - BORDER); p.z = clamp(at.z, world.z0 + BORDER, world.z1 - BORDER);
     }
     const floor = solids.floor(p.x, p.z, p.y);
     const under = Math.max(p.y, solids.ceiling(p.x, p.z, p.y) - HEAD);

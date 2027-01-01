@@ -62,6 +62,9 @@ let shut = [], slowest = 0, clicks = 0;
 for (const [x, z] of [[-296, 190], [-256, 190], [-181, -200], [-130, -206], [-36, 344], [3, 190], [2, 226], [297, 207], [480, -400]]) { const o = solids.open(x, z); if (!out(o.x, o.z)) shut.push([x, z]); }
 for (let x = -300; x < 560; x += 24) for (let z = -460; z < 460; z += 24) { const t = performance.now(), o = solids.open(x, z); slowest = Math.max(slowest, performance.now() - t); clicks++; if (!out(o.x, o.z)) shut.push([x, z]); }
 check('every map click has a way out', !shut.length, `${clicks} clicks, shut in: ${shut.join(' | ') || 'none'}, slowest ${slowest.toFixed(0)} ms`);
+let beyond = 0, back = 0;
+for (const [x, z] of [[784, -1880], [-824, -1502], [-824, -809], [-194, -2024], [112, -2024], [770, -748]]) { player.ride('foot'); player.teleport(x, z); const a = p.clone(); play(0.1, {}); back = Math.max(back, p.distanceTo(a)); if (a.x < world.x0 + 12 || a.x > world.x1 - 12 || a.z < world.z0 + 12 || a.z > world.z1 - 12) beyond++; }
+check('a map click at the edge of the map lands inside it', !beyond && back < 0.1, `${beyond} beyond the border, moved back ${back.toFixed(1)} m`);
 const missed = PLACES.filter((q) => { const [x, z] = q.drop ?? [q.x, q.z + Math.min(8, q.r * 0.6)]; player.teleport(x, z); return Math.hypot(p.x - x, p.z - z) > 0.01 || Math.hypot(p.x - q.x, p.z - q.z) > q.r || !out(p.x, p.z); });
 check(`all ${PLACES.length} map stops`, PLACES.length === 20 && !missed.length, missed.map((q) => q.id).join());
 
