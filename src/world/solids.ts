@@ -1,7 +1,9 @@
 /** What stops and carries people: walls with a foot and a top, posts, and slopes to walk up. */
 import { groundAt, inRings, ringBounds, type Ring, world } from './campus';
 
-interface Solid { rings: Ring[]; y0: number; y1: number; box: [number, number, number, number]; /** Height of a slope at a point. */ slope?: (x: number, z: number) => number; mark: number }
+interface Solid { rings: Ring[]; y0: number; y1: number; box: [number, number, number, number]; /** Height of a slope at a point. */ slope?: (x: number, z: number) => number; mark: number; /** The edge of water: it keeps walkers out, and carries nobody. */ shore?: boolean }
+/** Water to drop into: its surface, and how low feet go in it. */
+export interface Water { rings: Ring[]; sheet: number; bed: number }
 interface Post { x: number; z: number; r: number; y1: number }
 
 /** Nobody gets nearer to the edge of the world than this. */
@@ -18,6 +20,7 @@ const key = (i: number, j: number): number => (i + 4096) * 8192 + j + 4096;
 class Solids {
   private readonly walls = new Map<number, Solid[]>();
   private readonly posts = new Map<number, Post[]>();
+  private readonly waters = new Map<number, Water[]>();
   private mark = 0;
   /** Cells of closed courtyards found so far. */
   private readonly shut = new Set<number>();
@@ -25,8 +28,8 @@ class Solids {
   private each(box: [number, number, number, number], visit: (k: number) => void): void {
     for (let i = Math.floor(box[0] / CELL); i <= Math.floor(box[2] / CELL); i++) for (let j = Math.floor(box[1] / CELL); j <= Math.floor(box[3] / CELL); j++) visit(key(i, j));
   }
-  add(rings: Ring[], y0: number, y1: number, slope?: Solid['slope']): void {
-    const solid: Solid = { rings, y0, y1, box: ringBounds(rings[0]), slope, mark: 0 };
+  add(rings: Ring[], y0: number, y1: number, slope?: Solid['slope'], shore = false): void {
+    const solid: Solid = { rings, y0, y1, box: ringBounds(rings[0]), slope, mark: 0, shore };
     this.each(solid.box, (k) => { const list = this.walls.get(k); if (list) list.push(solid); else this.walls.set(k, [solid]); });
   }
   box(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number): void { this.add([[x0, z0, x1, z0, x1, z1, x0, z1]], y0, y1); }
@@ -40,11 +43,20 @@ class Solids {
     if (list) list.push(post); else this.posts.set(k, [post]);
   }
 
-  /** The highest thing under a point that feet at `y` can stand on. */
+  /** Water with its surface at `sheet`, `deep` metres deep for feet. Walkers stop at its edge, which is `y1` high for them. */
+  pool(rings: Ring[], y0: number, y1: number, sheet: number, deep: number): void {
+    this.add(rings, y0, y1, undefined, true);
+    const water = { rings, sheet, bed: sheet - deep };
+    this.each(ringBounds(rings[0]), (k) => { const list = this.waters.get(k); if (list) list.push(water); else this.waters.set(k, [water]); });
+  }
+  /** The water at a point, if any. */
+  water(x: number, z: number): Water | undefined { return this.waters.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))?.find((w) => inRings(x, z, w.rings)); }
+
+  /** The highest thing under a point that feet at `y` can stand on. In water that is its bed. */
   floor(x: number, z: number, y: number): number {
-    let best = groundAt(x, z);
+    let best = this.water(x, z)?.bed ?? groundAt(x, z);
     for (const s of this.walls.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
-      if (x < s.box[0] || x > s.box[2] || z < s.box[1] || z > s.box[3]) continue;
+      if (s.shore || x < s.box[0] || x > s.box[2] || z < s.box[1] || z > s.box[3]) continue;
       const top = s.slope ? s.slope(x, z) : s.y1;
       if (top > best && top <= y + (s.slope ? FLIGHT_UP : STEP_UP) && inRings(x, z, s.rings)) best = top;
     }
@@ -77,8 +89,8 @@ class Solids {
         s.mark = this.mark;
         if ((s.slope ? s.slope(at.x, at.z) - FLIGHT_UP : s.y1 - STEP_UP) <= y || s.y0 >= y + HEAD || at.x < s.box[0] - r || at.x > s.box[2] + r || at.z < s.box[1] - r || at.z > s.box[3] + r) continue;
         const within = inRings(at.x, at.z, s.rings);
-        // What hangs overhead stops a head, not a walk: see `ceiling`.
-        if (within && s.y0 > y + STEP_UP) continue;
+        // What hangs overhead stops a head, not a walk: see `ceiling`. Whoever is in the water may swim to its edge.
+        if (within && (s.shore || s.y0 > y + STEP_UP)) continue;
         let best = within ? 1e9 : r, nx = 0, nz = 0;
         for (const ring of s.rings) for (let a = 0, b = ring.length - 2; a < ring.length; b = a, a += 2) {
           const ex = ring[a] - ring[b], ez = ring[a + 1] - ring[b + 1], l = ex * ex + ez * ez || 1;
@@ -128,7 +140,7 @@ class Solids {
     // The largest buildings need a search of 60 m.
     for (let k = 0; k < 2500; k++) {
       const a = k * 2.4, d = Math.sqrt(k) * 1.5, at = { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d };
-      if (this.reachable(at.x, at.z) && !this.push({ ...at }, this.stand(at.x, at.z), room) && this.headroom(at.x, at.z, this.stand(at.x, at.z)) >= 0 && this.leads(at.x, at.z)) return at;
+      if (this.reachable(at.x, at.z) && !this.water(at.x, at.z) && !this.push({ ...at }, this.stand(at.x, at.z), room) && this.headroom(at.x, at.z, this.stand(at.x, at.z)) >= 0 && this.leads(at.x, at.z)) return at;
     }
     return { x, z };
   }
@@ -137,9 +149,9 @@ class Solids {
   clear(x: number, y: number, z: number, dx: number, dy: number, dz: number, far: number): number {
     for (let d = 0.6; d < far; d += 0.3) {
       const X = x + dx * d, Y = y + dy * d, Z = z + dz * d;
-      if (Y < groundAt(X, Z) + 0.15) return Math.max(0.5, d - 0.3);
+      if (Y < (this.water(X, Z)?.sheet ?? groundAt(X, Z)) + 0.15) return Math.max(0.5, d - 0.3);
       for (const s of this.walls.get(key(Math.floor(X / CELL), Math.floor(Z / CELL))) ?? []) {
-        if (X < s.box[0] || X > s.box[2] || Z < s.box[1] || Z > s.box[3]) continue;
+        if (s.shore || X < s.box[0] || X > s.box[2] || Z < s.box[1] || Z > s.box[3]) continue;
         if (Y > s.y0 - 0.2 && Y < (s.slope ? s.slope(X, Z) : s.y1) + 0.2 && s.y1 - s.y0 > 1.2 && inRings(X, Z, s.rings)) return Math.max(0.5, d - 0.45);
       }
     }

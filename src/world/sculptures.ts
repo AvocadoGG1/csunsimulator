@@ -220,7 +220,8 @@ function fountain(): THREE.Group {
   // Low jets.
   for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; wet.paint(0xe6efee).post(x + Math.cos(a) * 1.1, y + 1.03, z + Math.sin(a) * 1.1, 0.012, 0.35 + 0.2 * hash(k, 1), 5, 0.04); }
   group.add(s.mesh(matte), wet.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.1 })));
-  solids.add([Array.from({ length: 28 }, (_, k) => [x + Math.cos(k / 28 * 6.283) * 4.6, z + Math.sin(k / 28 * 6.283) * 4.6]).flat()], y - 1, y + 1.2);
+  // Water runs thinly over the stone, which carries whoever climbs up.
+  for (const [r, top] of [[4.6, 0.75], [3.35, 1.02]]) solids.add([Array.from({ length: 28 }, (_, k) => [x + Math.cos(k / 28 * 6.283) * r, z + Math.sin(k / 28 * 6.283) * r]).flat()], y - 1, y + top);
   return group;
 }
 

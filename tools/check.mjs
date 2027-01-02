@@ -1,4 +1,5 @@
 /** Walks, jumps and flies through the campus without a browser, and checks what earlier went wrong: node tools/check.mjs. */
+import { poolChecks, tryPools } from './pools.mjs';
 import { buildWorld } from './world.mjs';
 
 const { load, campus: { campus, groundAt, inRings, world }, solids, close } = await buildWorld();
@@ -99,6 +100,11 @@ check('60 wild flights stay below full speed', wild.sane && wild.speed <= 20.01 
   const high = moved('jetpack', 60), low = moved('foot', 0);
   check('a car pushes people on the street, not a jetpack 60 m up', high < 0.01 && low > 0.3, `${high.toFixed(2)} m up there, ${low.toFixed(2)} m on the street`);
 }
+
+// Pools.
+for (const line of poolChecks(tryPools({ player, campus, groundAt, inRings, world, solids }))) check(...line);
+player.ride('foot'); player.teleport(-201.5, -45.3, groundAt(-201.5, -45.3) + 4); play(2, {}); const stone = p.y - groundAt(-201.5, -45.3); play(3, { moveY: -1 });
+check('the fountain is waded on its stone, and left again', Math.abs(stone - 1.02) < 0.03 && p.y - groundAt(p.x, p.z) < 0.1, `${stone.toFixed(2)} m up, then ${(p.y - groundAt(p.x, p.z)).toFixed(2)} m`);
 
 // Ducks.
 const pond = campus.areas.find((a) => a.name === 'Duck Pond').rings;

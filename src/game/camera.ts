@@ -15,7 +15,7 @@ export class FollowCamera {
     this.yaw -= input.lookX * 0.0024; this.pitch = clamp(this.pitch + input.lookY * 0.002, -0.9, 1.35);
     if (input.playing) this.distance = clamp(this.distance * 1.14 ** input.zoom, 1.6, 26);
     input.lookX = input.lookY = input.zoom = 0;
-    const p = player.position, y = p.y + 1.5, f = this.focus;
+    const p = player.position, y = p.y + (player.swimming ? 2 : 1.5), f = this.focus;
     if (f.x > 1e8 || Math.hypot(f.x - p.x, f.z - p.z) > 12) f.set(p.x, y, p.z);
     f.x = damp(f.x, p.x, 24, dt); f.z = damp(f.z, p.z, 24, dt); f.y = damp(f.y, y, player.grounded ? 11 : 24, dt);
     const speed = Math.hypot(player.velocity.x, player.velocity.z), want = this.distance + Math.min(2.6, speed * 0.075);

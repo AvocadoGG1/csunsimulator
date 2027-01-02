@@ -116,11 +116,14 @@ export function buildSurfaces(): THREE.Group {
   }
   group.add(paint.build(decal, false), solid.build(matte), waterMesh(water, 0x2f4238, 0.12, 0xcfc6b4), waterMesh(naturalWater, 0x354d38, 0.08, 0xbfa57e, 0.65), waterMesh(pools, 0x2fa8bd, 0.06, 0xcfc6b4));
   for (const rings of [...water, ...naturalWater, ...pools]) {
-    const y = level(rings[0]);
-    solids.add(rings, y - 1, Math.max(y + 0.62, sheetAt(rings)));
+    const y = level(rings[0]), sheet = sheetAt(rings);
+    // Fountains and hot tubs reach to the shins. In the rest a swimmer floats with the head out.
+    solids.pool(rings, y - 1, Math.max(y + 0.62, sheet), sheet, water.includes(rings) || Math.abs(ringArea(rings[0])) < 10 ? 0.35 : SWIM);
   }
   return group;
 }
+/** Depth of a swimmer's feet. */
+const SWIM = 1.35;
 const level = (r: Ring): number => { let y = 1e9; for (let i = 0; i < r.length; i += 2) y = Math.min(y, groundAt(r[i], r[i + 1])); return y; };
 
 /** Height of the water: over the highest ground of its bed and rim. */

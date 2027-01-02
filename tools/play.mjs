@@ -7,7 +7,9 @@ let bad = 0;
 const check = (name, ok, detail = '') => { console.log(ok ? 'ok  ' : 'FAIL', name, detail); if (!ok) bad++; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const state = () => page.evaluate(() => { const p = sim.player; return { x: p.position.x, y: p.position.y, z: p.position.z, mode: p.mode, grounded: p.grounded, shown: p.group.visible }; });
-const hold = async (keys, ms) => { for (const k of keys) await page.keyboard.down(k); await wait(ms); for (const k of [...keys].reverse()) await page.keyboard.up(k); };
+// The game caps the length of a step, so slow frames cover less ground. Keys are held for the time the game has played, not the time on the clock.
+const played = (ms) => page.evaluate(async (ms) => { let last = await new Promise(requestAnimationFrame); const until = last + 60000; while (ms > 0 && last < until) { const t = await new Promise(requestAnimationFrame); ms -= Math.min(50, t - last); last = t; } }, ms);
+const hold = async (keys, ms) => { for (const k of keys) await page.keyboard.down(k); await played(ms); for (const k of [...keys].reverse()) await page.keyboard.up(k); };
 const snap = (n) => out ? page.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 85 }) : null;
 const go = (x, z, yaw = 0) => page.evaluate((x, z, yaw) => { sim.player.teleport(x, z); sim.follow.yaw = yaw; sim.follow.pitch = 0.12; sim.follow.snap(); }, x, z, yaw);
 try {
@@ -42,6 +44,22 @@ try {
   check('E talks', await page.evaluate(() => sim.crowd.walkers.some((w) => w.talking > 0)));
   await page.evaluate(() => { const p = [137.5, -36]; sim.player.teleport(...p); sim.follow.snap(); }); await wait(1200); await snap('p_stamp');
   const stamps = await page.evaluate(() => localStorage.getItem('csun_passport')); check('passport stamps the statue and library', /statue/.test(stamps) && /library/.test(stamps), stamps);
+  // In and out of the water, first with the keys and then over every side of every pool.
+  const pool = await page.evaluate(async () => {
+    const { campus, groundAt, inRings } = await import('/src/world/campus.ts'), { solids } = await import('/src/world/solids.ts'), r = campus.areas.find((a) => a.name === 'Matador Pool').rings;
+    for (let i = 0; i < r[0].length; i += 2) {
+      const j = (i + 2) % r[0].length, l = Math.hypot(r[0][j] - r[0][i], r[0][j + 1] - r[0][i + 1]), mx = (r[0][i] + r[0][j]) / 2, mz = (r[0][i + 1] + r[0][j + 1]) / 2; let nx = (r[0][j + 1] - r[0][i + 1]) / l, nz = (r[0][i] - r[0][j]) / l; if (inRings(mx + nx * 0.2, mz + nz * 0.2, r)) { nx = -nx; nz = -nz; }
+      const x = mx + nx * 2, z = mz + nz * 2; if (l < 5 || solids.push({ x, z }, groundAt(x, z), 0.5)) continue;
+      sim.player.ride('foot'); sim.player.teleport(x, z, groundAt(x, z)); sim.follow.yaw = Math.atan2(nx, nz); sim.follow.pitch = 0.25; sim.follow.snap(); return { sheet: solids.water(mx - nx, mz - nz)?.sheet };
+    }
+  });
+  await wait(300); await hold(['KeyW'], 1200); a = await state(); check('the edge of a pool stops a walker', a.grounded && a.y > pool.sheet - 0.2, `${(a.y - pool.sheet).toFixed(2)} m from the surface`);
+  await page.keyboard.down('KeyS'); await wait(350); await page.keyboard.up('KeyS'); await page.keyboard.down('KeyW'); await wait(150); await page.keyboard.down('Space'); await wait(900); await page.keyboard.up('Space'); await page.keyboard.up('KeyW'); await wait(700); a = await state(); await snap('p_swim');
+  check('a jump over the edge ends in the water, afloat', a.shown && a.y < pool.sheet - 1.2 && a.y > pool.sheet - 1.5 && await page.evaluate(() => sim.player.swimming), `feet ${(a.y - pool.sheet).toFixed(2)} m from the surface`);
+  await hold(['Space'], 400); b = await state(); check('Space does not jump out of deep water', b.y < pool.sheet - 1.2, (b.y - pool.sheet).toFixed(2));
+  await hold(['KeyW', 'ShiftLeft'], 400); a = await state(); await wait(300); await page.keyboard.down('KeyW'); await page.waitForFunction((y) => sim.player.position.y > y, { timeout: 40000 }, pool.sheet - 0.2).catch(() => {}); await wait(600); await page.keyboard.up('KeyW'); b = await state(); await snap('p_out');
+  check('swims across and climbs out', b.grounded && b.y > pool.sheet - 0.2 && !(await page.evaluate(() => sim.player.swimming)), `${(b.y - pool.sheet).toFixed(2)} m from the surface, ${Math.hypot(a.x - b.x, a.z - b.z).toFixed(1)} m on`);
+  for (const line of await page.evaluate(async () => { const { poolChecks, tryPools } = await import('/tools/pools.mjs'), { campus, groundAt, inRings, world } = await import('/src/world/campus.ts'), { solids } = await import('/src/world/solids.ts'); return poolChecks(tryPools({ player: sim.player, campus, groundAt, inRings, world, solids })); })) check(...line);
   // Two tabs share one passport, and two places side by side both show their card.
   await page.evaluate(() => { localStorage.setItem('csun_passport', JSON.stringify([...JSON.parse(localStorage.getItem('csun_passport')), 'housing'])); window.cards = []; new MutationObserver(() => { const b = document.querySelector('#stamp b').textContent; if (cards.at(-1)?.[0] !== b) cards.push([b, performance.now()]); }).observe(document.querySelector('#stamp'), { childList: true }); });
   await page.evaluate(async () => sim.ui.go((await import('/src/world/places.ts')).PLACES.find((p) => p.id === 'quake'))); await page.waitForFunction(() => cards.at(-1)?.[0] === 'Epicenter (not)', { timeout: 30000 }).catch(() => {});

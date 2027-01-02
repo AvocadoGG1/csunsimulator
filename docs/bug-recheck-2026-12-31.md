@@ -53,7 +53,7 @@ Commit `acc5bfa` repairs the test of frames of no length.
 
 ## Found and not fixed
 
-- **People stand on air over pools.** Someone who jumps or flies onto a pool stands 0.2 to 0.55 m above the water at most of the 34 pools and ponds where this could be measured, the Duck Pond among them. One height serves both to keep walkers out and to carry whoever lands there. Lowering it would let people walk onto the water, and a separate wall would throw whoever lands in the middle out to the rim. It needs a decision on what should happen in water.
+- **People stand on air over pools.** Someone who jumps or flies onto a pool stands 0.2 to 0.55 m above the water at most of the 34 pools and ponds where this could be measured, the Duck Pond among them. One height serves both to keep walkers out and to carry whoever lands there. Lowering it would let people walk onto the water, and a separate wall would throw whoever lands in the middle out to the rim. **Fixed on 2027-01-01:** whoever lands on water now swims, or wades in fountains and hot tubs, and can climb out at every open side. Tested by `npm run check` and `play.mjs`, both through `tools/pools.mjs`.
 - **The Chaparral zigzag stair** can still be walked through (the rest of B10).
 
 ## Looked for and not found
